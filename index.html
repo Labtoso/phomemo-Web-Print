@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>T02 Druck</title>
+<meta name="description" content="Bilder und Text direkt im Browser auf dem Phomemo T02 drucken.">
+<meta name="theme-color" content="#111318">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#0f1115;--panel:#181b22;--panel2:#20242d;--line:#2b303b;--text:#eef1f6;--muted:#9aa3b2;
+  --accent:#ff7a45;--accent2:#ffa26e;--ok:#3ecf8e;--warn:#f5b941;--err:#ff5c6c;--r:16px;
+}
+[hidden]{display:none!important}
+main>*{min-width:0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:rgba(15,17,21,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#ff4f7a);display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff}
+header h1{font-size:17px;margin:0;flex:1;font-weight:700;letter-spacing:.2px}
+header h1 small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.batt{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.batt b{color:var(--text);font-variant-numeric:tabular-nums}
+.bshell{width:26px;height:13px;border:2px solid var(--muted);border-radius:4px;padding:1px;position:relative}
+.bshell:after{content:"";position:absolute;right:-5px;top:2px;width:3px;height:5px;background:var(--muted);border-radius:0 2px 2px 0}
+.bshell i{display:block;height:100%;width:0;border-radius:2px;background:var(--ok);transition:width .3s}
+.batt.low .bshell i{background:var(--err)}.batt.mid .bshell i{background:var(--warn)}
+@media(max-width:420px){header h1 small{display:none}}
+.pill .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.pill.on .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(62,207,142,.18)}
+.pill.busy .dot{background:var(--warn);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr;padding-bottom:120px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 420px;align-items:start}.stage{position:sticky;top:76px}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;min-height:280px}
+.paperwrap{width:100%;max-height:62vh;overflow:auto;display:flex;justify-content:center;padding:8px 0;border-radius:12px;background:repeating-linear-gradient(45deg,#14171d 0 10px,#171a21 10px 20px)}
+.paper{background:#fff;padding:14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45);border-radius:3px;position:relative}
+.paper:before,.paper:after{content:"";position:absolute;left:0;right:0;height:6px;background:radial-gradient(circle at 5px -2px,transparent 5px,#fff 5px) repeat-x;background-size:10px 6px}
+.paper:before{top:-6px;transform:rotate(180deg)}.paper:after{bottom:-6px}
+#preview{display:block;width:min(384px,78vw);image-rendering:pixelated;image-rendering:crisp-edges}
+.empty{color:var(--muted);text-align:center;padding:40px 16px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.empty b{color:var(--text);font-size:17px}
+.meta{display:flex;gap:16px;color:var(--muted);font-size:13px;flex-wrap:wrap;justify-content:center}
+.meta span b{color:var(--text)}
+.side{display:flex;flex-direction:column;gap:12px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.tabs button{border:0;background:none;padding:10px 4px;border-radius:10px;cursor:pointer;color:var(--muted);font-weight:600;font-size:14px}
+.tabs button.act{background:var(--panel2);color:var(--text)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:none;flex-direction:column;gap:14px}
+.card.act{display:flex}
+.card h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel2);padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn:hover{border-color:#3a4150}
+.btn.grow{flex:1}
+.btn.primary{background:linear-gradient(135deg,var(--accent),#ff5a5f);border:0;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:18px;height:18px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.lbl{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.field label output{color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+select,textarea,input[type=number],input[type=text]{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{min-height:90px;resize:vertical}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 6px;cursor:pointer;color:var(--muted);font-weight:600;font-size:13px}
+.seg button.act{background:#2f3542;color:var(--text)}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+.emojis{display:flex;flex-wrap:wrap;gap:6px}
+.emojis button{border:1px solid var(--line);background:var(--panel2);border-radius:10px;width:40px;height:40px;font-size:20px;cursor:pointer}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.printbar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));background:rgba(15,17,21,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+.printbar .in{max-width:1100px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.printbtn{flex:1;font-size:17px;padding:15px;border-radius:14px}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.stepper button{border:0;background:none;width:40px;height:50px;font-size:20px;cursor:pointer;color:var(--text)}
+.stepper span{min-width:34px;text-align:center;font-weight:700}
+.progress{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:10px;display:none}
+.progress.on{display:block}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .15s}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:#262b35;border:1px solid var(--line);padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;z-index:50;max-width:90vw;text-align:center;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.toast.err{border-color:var(--err)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px}
+.modal.on{display:flex}
+.cropbox{position:relative;touch-action:none;max-width:100%;user-select:none}
+.cropbox canvas{display:block;max-width:92vw;max-height:70vh}
+.croprect{position:absolute;border:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none}
+.croprect i{position:absolute;width:18px;height:18px;background:var(--accent);border-radius:50%;transform:translate(-50%,-50%)}
+.warnbox{background:rgba(245,185,65,.1);border:1px solid rgba(245,185,65,.35);color:#f7d58f;border-radius:12px;padding:12px;font-size:14px;display:none}
+.warnbox.on{display:block}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;color:var(--muted);font-weight:600}
+#log{font:12px/1.4 ui-monospace,monospace;background:#0b0d10;border-radius:10px;padding:10px;max-height:160px;overflow:auto;white-space:pre-wrap;color:#9fb0c4;margin-top:10px}
+.drop{outline:3px dashed var(--accent);outline-offset:-8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">T02</div>
+  <h1>T02 Druck<small>Phomemo Thermodrucker</small></h1>
+  <div class="batt" id="batt" hidden title="Akkustand"><span class="bshell"><i id="battFill"></i></span><b id="battTxt">–</b></div>
+  <button class="pill" id="connBtn"><span class="dot"></span><span id="connTxt">Verbinden</span></button>
+</header>
+
+<main>
+  <section class="stage" id="stage">
+    <div class="warnbox" id="bleWarn">Dieser Browser unterstützt kein Web Bluetooth. Bitte Chrome oder Edge auf Android, Windows, macOS oder ChromeOS verwenden (iPhone: App „Bluefy“).</div>
+    <div class="paperwrap" id="paperwrap">
+      <div class="empty" id="empty">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="m21 15-5-5L5 21"/></svg>
+        <b>Bild oder Text drucken</b>
+        <span>Bild wählen, hierher ziehen oder mit Strg+V einfügen</span>
+        <div class="row" style="justify-content:center">
+          <button class="btn primary" data-pick="gallery">Bild wählen</button>
+          <button class="btn" data-pick="camera">Kamera</button>
+          <button class="btn" id="emptyText">Nur Text</button>
+        </div>
+      </div>
+      <div class="paper" id="paper" hidden><canvas id="preview" width="384" height="10"></canvas></div>
+    </div>
+    <div class="meta" id="meta" hidden>
+      <span>Breite <b>48 mm</b></span><span>Länge <b id="lenMm">0</b> mm</span><span><b id="dotsTxt">384 × 0</b> Punkte</span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <nav class="tabs" id="tabs">
+      <button data-tab="bild" class="act">Bild</button>
+      <button data-tab="anpassen">Anpassen</button>
+      <button data-tab="text">Text</button>
+      <button data-tab="drucker">Drucker</button>
+    </nav>
+
+    <div class="card act" id="tab-bild">
+      <h3>Bild</h3>
+      <div class="row">
+        <button class="btn grow" data-pick="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Galerie</button>
+        <button class="btn grow" data-pick="camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Kamera</button>
+      </div>
+      <div class="row">
+        <button class="btn grow" id="rotL" title="Links drehen">⟲ Drehen</button>
+        <button class="btn grow" id="rotR" title="Rechts drehen">⟳ Drehen</button>
+        <button class="btn grow" id="flip">⇋ Spiegeln</button>
+      </div>
+      <div class="row">
+        <button class="btn grow" id="cropBtn">✂ Zuschneiden</button>
+        <button class="btn grow" id="removeImg">✕ Bild entfernen</button>
+      </div>
+      <div class="field"><label>Bildbreite <output id="o-scale">100 %</output></label><input type="range" id="scale" min="20" max="100" value="100"></div>
+      <p class="hint">Tipp: Für lange Banner das Bild um 90° drehen, dann wird es über die Länge des Papiers gedruckt.</p>
+    </div>
+
+    <div class="card" id="tab-anpassen">
+      <h3>Rastermodus</h3>
+      <select id="dither">
+        <option value="fs">Floyd-Steinberg (Fotos)</option>
+        <option value="atkinson">Atkinson (kontrastreich)</option>
+        <option value="stucki">Stucki (fein)</option>
+        <option value="bayer">Raster / Bayer (Comic-Look)</option>
+        <option value="threshold">Schwellwert (Text, Logos)</option>
+      </select>
+      <div class="field" id="thrField"><label>Schwellwert <output id="o-threshold">128</output></label><input type="range" id="threshold" min="10" max="245" value="128"></div>
+      <div class="field"><label>Helligkeit <output id="o-brightness">0</output></label><input type="range" id="brightness" min="-100" max="100" value="0"></div>
+      <div class="field"><label>Kontrast <output id="o-contrast">0</output></label><input type="range" id="contrast" min="-100" max="100" value="0"></div>
+      <div class="field"><label>Gamma <output id="o-gamma">1.00</output></label><input type="range" id="gamma" min="40" max="250" value="100"></div>
+      <div class="field"><label>Schärfe <output id="o-sharpen">0</output></label><input type="range" id="sharpen" min="0" max="100" value="0"></div>
+      <label class="chk"><input type="checkbox" id="invert"> Farben umkehren</label>
+      <button class="btn" id="resetAdj">Zurücksetzen</button>
+    </div>
+
+    <div class="card" id="tab-text">
+      <h3>Text</h3>
+      <textarea id="txt" placeholder="Text eingeben …"></textarea>
+      <div class="emojis" id="emojis"></div>
+      <div class="grid2">
+        <div class="field"><span class="lbl">Schrift</span>
+          <select id="font">
+            <option value="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif">Modern</option>
+            <option value="Georgia,'Times New Roman',serif">Klassisch</option>
+            <option value="ui-monospace,Consolas,'Courier New',monospace">Schreibmaschine</option>
+            <option value="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive">Handschrift</option>
+            <option value="Impact,'Arial Black','Helvetica Neue',sans-serif">Plakat</option>
+          </select></div>
+        <div class="field"><span class="lbl">Position</span>
+          <select id="tpos">
+            <option value="below">Unter dem Bild</option>
+            <option value="above">Über dem Bild</option>
+            <option value="over">Auf dem Bild</option>
+          </select></div>
+      </div>
+      <div class="field"><label>Schriftgröße <output id="o-tsize">40</output></label><input type="range" id="tsize" min="12" max="200" value="40"></div>
+      <div class="seg" id="talign"><button data-v="left">Links</button><button data-v="center" class="act">Mitte</button><button data-v="right">Rechts</button></div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="tbold" checked> Fett</label>
+        <label class="chk"><input type="checkbox" id="titalic"> Kursiv</label>
+        <label class="chk"><input type="checkbox" id="tframe"> Rahmen</label>
+        <label class="chk"><input type="checkbox" id="tinv"> Weiß auf Schwarz</label>
+      </div>
+    </div>
+
+    <div class="card" id="tab-drucker">
+      <h3>Druck</h3>
+      <div class="field"><span class="lbl">Druckdichte</span>
+        <div class="seg" id="density"><button data-v="2">Hell</button><button data-v="4" class="act">Normal</button><button data-v="6">Dunkel</button><button data-v="8">Sehr dunkel</button></div></div>
+      <div class="grid2">
+        <div class="field"><label>Rand oben <output id="o-padTop">0 mm</output></label><input type="range" id="padTop" min="0" max="20" value="0"></div>
+        <div class="field"><label>Vorschub danach <output id="o-feed">10 mm</output></label><input type="range" id="feed" min="0" max="30" value="10"></div>
+      </div>
+      <details>
+        <summary>Erweitert</summary>
+        <div class="field" style="margin-top:12px"><span class="lbl">Protokoll</span>
+          <select id="proto">
+            <option value="app">Standard (wie Phomemo-App)</option>
+            <option value="escpos">Alternativ (ESC/POS mit Heizzeit)</option>
+          </select></div>
+        <div class="field" style="margin-top:12px"><span class="lbl">Übertragung</span>
+          <select id="pace">
+            <option value="normal">Normal (128 Byte / 20 ms)</option>
+            <option value="slow">Langsam, falls Streifen oder Abbrüche (100 Byte / 40 ms)</option>
+            <option value="fast">Schnell (180 Byte / 12 ms)</option>
+          </select></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn grow" id="testBtn">Testdruck</button>
+          <button class="btn grow" id="savePng">Vorschau speichern</button>
+          <button class="btn grow" id="allDev">Alle Geräte suchen</button>
+        </div>
+        <div id="log"></div>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<div class="printbar">
+  <div class="progress" id="prog"><i></i></div>
+  <div class="in">
+    <div class="stepper"><button id="cMinus" aria-label="weniger">−</button><span id="copies">1×</span><button id="cPlus" aria-label="mehr">+</button></div>
+    <button class="btn primary printbtn" id="printBtn">Drucken</button>
+  </div>
+</div>
+
+<div class="modal" id="cropModal">
+  <div class="cropbox" id="cropBox"><canvas id="cropCanvas"></canvas><div class="croprect" id="cropRect"><i style="left:0;top:0"></i><i style="left:100%;top:0"></i><i style="left:0;top:100%"></i><i style="left:100%;top:100%"></i></div></div>
+  <p class="hint">Rahmen ziehen, um den Ausschnitt zu wählen. Ecken verschieben zum Anpassen.</p>
+  <div class="row"><button class="btn" id="cropAll">Ganzes Bild</button><button class="btn" id="cropCancel">Abbrechen</button><button class="btn primary" id="cropOk">Übernehmen</button></div>
+</div>
+
+<input type="file" id="fileGallery" accept="image/*" hidden>
+<input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const W = 384, BPL = 48, DOTS_PER_MM = 8;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- Zustand ---------- */
+const DEF = {
+  scale:100, dither:'fs', threshold:128, brightness:0, contrast:0, gamma:100, sharpen:0, invert:false,
+  txt:'', font:"system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif", tpos:'below', tsize:40, talign:'center',
+  tbold:true, titalic:false, tframe:false, tinv:false,
+  density:4, padTop:0, feed:10, proto:'app', pace:'normal', copies:1
+};
+const S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('t02s') || '{}'));
+let img = null, rot = 0, flipH = false, crop = null, oriented = null, result = null, textOnly = false;
+const save = () => { const c = Object.assign({}, S); delete c.txt; localStorage.setItem('t02s', JSON.stringify(c)); };
+
+/* ---------- UI-Helfer ---------- */
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 3200); }
+function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = 1e9; }
+const fmt = { scale:v=>v+' %', gamma:v=>(v/100).toFixed(2), padTop:v=>v+' mm', feed:v=>v+' mm' };
+['scale','threshold','brightness','contrast','gamma','sharpen','tsize','padTop','feed'].forEach(k => {
+  const el = $(k); el.value = S[k];
+  const out = () => { const o = $('o-' + k); if (o) o.textContent = (fmt[k] || (v=>v))(+el.value); };
+  out(); el.addEventListener('input', () => { S[k] = +el.value; out(); save(); render(); });
+});
+['dither','font','tpos','proto','pace'].forEach(k => { const el = $(k); el.value = S[k]; el.addEventListener('change', () => { S[k] = el.value; save(); render(); }); });
+['invert','tbold','titalic','tframe','tinv'].forEach(k => { const el = $(k); el.checked = S[k]; el.addEventListener('change', () => { S[k] = el.checked; save(); render(); }); });
+$('txt').addEventListener('input', e => { S.txt = e.target.value; render(); });
+function seg(id, key, num) {
+  const box = $(id);
+  const set = v => box.querySelectorAll('button').forEach(b => b.classList.toggle('act', b.dataset.v == v));
+  set(S[key]);
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[key] = num ? +b.dataset.v : b.dataset.v; set(S[key]); save(); render(); });
+}
+seg('talign', 'talign'); seg('density', 'density', true);
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('act', x === b));
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('act', c.id === 'tab-' + b.dataset.tab));
+});
+function showTab(n) { document.querySelector(`#tabs button[data-tab="${n}"]`).click(); }
+$('resetAdj').onclick = () => {
+  ['brightness','contrast','gamma','sharpen','threshold'].forEach(k => { S[k] = DEF[k]; $(k).value = DEF[k]; $(k).dispatchEvent(new Event('input')); });
+  S.invert = false; $('invert').checked = false; save(); render();
+};
+const updCopies = () => $('copies').textContent = S.copies + '×';
+$('cMinus').onclick = () => { S.copies = Math.max(1, S.copies - 1); updCopies(); save(); };
+$('cPlus').onclick = () => { S.copies = Math.min(20, S.copies + 1); updCopies(); save(); };
+updCopies();
+const thrVis = () => $('thrField').style.display = S.dither === 'threshold' ? '' : 'none';
+$('dither').addEventListener('change', thrVis); thrVis();
+['❤️','⭐','😀','😎','🎉','✅','☕','🏠','📦','🎁','🌸','🐱','⚠️','➜','★','♪'].forEach(e => {
+  const b = document.createElement('button'); b.textContent = e; b.type = 'button';
+  b.onclick = () => { const t = $('txt'); const p = t.selectionStart ?? t.value.length; t.value = t.value.slice(0, p) + e + t.value.slice(t.selectionEnd ?? p); S.txt = t.value; t.focus(); render(); };
+  $('emojis').appendChild(b);
+});
+
+/* ---------- Bild laden ---------- */
+document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => $(b.dataset.pick === 'camera' ? 'fileCamera' : 'fileGallery').click());
+['fileGallery','fileCamera'].forEach(id => $(id).addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; }));
+$('emptyText').onclick = () => { textOnly = true; showTab('text'); $('txt').focus(); if (!S.txt) { S.txt = 'Hallo!'; $('txt').value = S.txt; } render(); };
+function loadFile(f) {
+  if (!f.type.startsWith('image/')) return toast('Das ist keine Bilddatei', true);
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { img = im; rot = 0; flipH = false; crop = null; buildOriented(); render(); showTab('bild'); };
+  im.onerror = () => toast('Bild konnte nicht geladen werden', true);
+  im.src = url;
+}
+document.addEventListener('paste', e => { const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (it) loadFile(it.getAsFile()); });
+const stage = $('stage');
+['dragenter','dragover'].forEach(t => stage.addEventListener(t, e => { e.preventDefault(); stage.classList.add('drop'); }));
+['dragleave','drop'].forEach(t => stage.addEventListener(t, e => { e.preventDefault(); stage.classList.remove('drop'); }));
+stage.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+
+function buildOriented() {
+  if (!img) { oriented = null; return; }
+  // Sehr große Fotos vorab verkleinern (Leistung)
+  const max = 2000, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+  const sw = rot % 180 ? h : w, sh = rot % 180 ? w : h;
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const x = c.getContext('2d');
+  x.translate(sw / 2, sh / 2); x.rotate(rot * Math.PI / 180); if (flipH) x.scale(-1, 1);
+  x.drawImage(img, -w / 2, -h / 2, w, h);
+  oriented = c;
+}
+$('rotL').onclick = () => { if (!img) return; rot = (rot + 270) % 360; crop = null; buildOriented(); render(); };
+$('rotR').onclick = () => { if (!img) return; rot = (rot + 90) % 360; crop = null; buildOriented(); render(); };
+$('flip').onclick = () => { if (!img) return; flipH = !flipH; crop = null; buildOriented(); render(); };
+$('removeImg').onclick = () => { img = null; oriented = null; crop = null; render(); };
+
+/* ---------- Zuschneiden ---------- */
+let cr = null, drag = null;
+$('cropBtn').onclick = () => {
+  if (!oriented) return toast('Zuerst ein Bild wählen');
+  const cc = $('cropCanvas'); cc.width = oriented.width; cc.height = oriented.height;
+  cc.getContext('2d').drawImage(oriented, 0, 0);
+  cr = crop ? { ...crop } : { x: 0, y: 0, w: 1, h: 1 };
+  $('cropModal').classList.add('on'); requestAnimationFrame(drawCrop);
+};
+function drawCrop() {
+  const r = $('cropRect').style;
+  r.left = cr.x * 100 + '%'; r.top = cr.y * 100 + '%'; r.width = cr.w * 100 + '%'; r.height = cr.h * 100 + '%';
+}
+const cbox = $('cropBox');
+function relPos(e) { const b = $('cropCanvas').getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), y: Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)) }; }
+cbox.addEventListener('pointerdown', e => {
+  cbox.setPointerCapture(e.pointerId); const p = relPos(e); const b = $('cropCanvas').getBoundingClientRect();
+  const tol = 24 / b.width, tolY = 24 / b.height;
+  const corners = [[cr.x, cr.y], [cr.x + cr.w, cr.y], [cr.x, cr.y + cr.h], [cr.x + cr.w, cr.y + cr.h]];
+  const ci = corners.findIndex(([cx, cy]) => Math.abs(cx - p.x) < tol && Math.abs(cy - p.y) < tolY);
+  if (ci >= 0) { const o = corners[3 - ci]; drag = { mode: 'new', ax: o[0], ay: o[1] }; }
+  else if (p.x > cr.x && p.x < cr.x + cr.w && p.y > cr.y && p.y < cr.y + cr.h && !(cr.w === 1 && cr.h === 1)) drag = { mode: 'move', dx: p.x - cr.x, dy: p.y - cr.y };
+  else drag = { mode: 'new', ax: p.x, ay: p.y };
+});
+cbox.addEventListener('pointermove', e => {
+  if (!drag) return; const p = relPos(e);
+  if (drag.mode === 'move') { cr.x = Math.min(1 - cr.w, Math.max(0, p.x - drag.dx)); cr.y = Math.min(1 - cr.h, Math.max(0, p.y - drag.dy)); }
+  else { cr = { x: Math.min(drag.ax, p.x), y: Math.min(drag.ay, p.y), w: Math.abs(p.x - drag.ax), h: Math.abs(p.y - drag.ay) }; }
+  drawCrop();
+});
+cbox.addEventListener('pointerup', () => { drag = null; if (cr.w < .03 || cr.h < .03) { cr = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(); } });
+$('cropAll').onclick = () => { cr = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(); };
+$('cropCancel').onclick = () => $('cropModal').classList.remove('on');
+$('cropOk').onclick = () => { crop = (cr.w > .99 && cr.h > .99) ? null : cr; $('cropModal').classList.remove('on'); render(); };
+
+/* ---------- Bildverarbeitung ---------- */
+function toGray(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) {
+    const a = d[i + 3] / 255; // Transparenz = weiß
+    g[j] = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) * a + 255 * (1 - a);
+  }
+  return g;
+}
+function adjust(g, w, h) {
+  if (S.sharpen > 0) {
+    const k = S.sharpen / 100 * 1.5, src = g.slice();
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, blur = (src[i - 1] + src[i + 1] + src[i - w] + src[i + w]) / 4;
+      g[i] = src[i] + k * (src[i] - blur);
+    }
+  }
+  const b = S.brightness * 1.28, c = S.contrast, cf = (259 * (c + 255)) / (255 * (259 - c)), gm = 100 / S.gamma;
+  for (let i = 0; i < g.length; i++) {
+    let v = cf * (g[i] + b - 128) + 128;
+    v = Math.min(255, Math.max(0, v));
+    if (gm !== 1) v = 255 * Math.pow(v / 255, gm);
+    g[i] = S.invert ? 255 - v : v;
+  }
+}
+const KERNELS = {
+  fs: { div: 16, k: [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]] },
+  atkinson: { div: 8, k: [[1, 0, 1], [2, 0, 1], [-1, 1, 1], [0, 1, 1], [1, 1, 1], [0, 2, 1]] },
+  stucki: { div: 42, k: [[1,0,8],[2,0,4],[-2,1,2],[-1,1,4],[0,1,8],[1,1,4],[2,1,2],[-2,2,1],[-1,2,2],[0,2,4],[1,2,2],[2,2,1]] }
+};
+const BAYER = (() => { const m = [[0,32,8,40,2,34,10,42],[48,16,56,24,50,18,58,26],[12,44,4,36,14,46,6,38],[60,28,52,20,62,30,54,22],[3,35,11,43,1,33,9,41],[51,19,59,27,49,17,57,25],[15,47,7,39,13,45,5,37],[63,31,55,23,61,29,53,21]]; return m.map(r => r.map(v => (v + .5) * 4)); })();
+function dither(g, w, h, mode) {
+  const out = new Uint8Array(w * h);
+  if (mode === 'threshold') { for (let i = 0; i < g.length; i++) out[i] = g[i] < S.threshold ? 1 : 0; return out; }
+  if (mode === 'bayer') { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = g[y * w + x] < BAYER[y & 7][x & 7] ? 1 : 0; return out; }
+  const K = KERNELS[mode] || KERNELS.fs;
+  for (let y = 0; y < h; y++) {
+    const rev = y & 1; // Serpentine gegen Musterbildung
+    for (let n = 0; n < w; n++) {
+      const x = rev ? w - 1 - n : n, i = y * w + x, old = g[i], nv = old < 128 ? 0 : 255;
+      out[i] = nv ? 0 : 1; const err = (old - nv) / K.div;
+      for (const [dx, dy, f] of K.k) {
+        const xx = x + (rev ? -dx : dx), yy = y + dy;
+        if (xx >= 0 && xx < w && yy < h) g[yy * w + xx] += err * f;
+      }
+    }
+  }
+  return out;
+}
+function renderImage() {
+  if (!oriented) return null;
+  const c0 = crop || { x: 0, y: 0, w: 1, h: 1 };
+  const sx = c0.x * oriented.width, sy = c0.y * oriented.height, sw = c0.w * oriented.width, sh = c0.h * oriented.height;
+  const tw = Math.max(8, Math.round(W * S.scale / 100)), th = Math.max(1, Math.round(tw * sh / sw));
+  const c = document.createElement('canvas'); c.width = W; c.height = th;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, th); x.imageSmoothingQuality = 'high';
+  x.drawImage(oriented, sx, sy, sw, sh, Math.round((W - tw) / 2), 0, tw, th);
+  const g = toGray(x, W, th); adjust(g, W, th);
+  return { bits: dither(g, W, th, S.dither), h: th };
+}
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  for (const para of text.split('\n')) {
+    if (!para) { out.push(''); continue; }
+    let line = '';
+    for (const word of para.split(/(\s+)/)) {
+      const test = line + word;
+      if (ctx.measureText(test).width <= maxW || !line) {
+        if (ctx.measureText(test).width > maxW && !line) { // sehr langes Wort zeichenweise umbrechen
+          let part = ''; for (const ch of word) { if (ctx.measureText(part + ch).width > maxW && part) { out.push(part); part = ''; } part += ch; } line = part;
+        } else line = test;
+      } else { out.push(line.trimEnd()); line = word.trimStart(); }
+    }
+    out.push(line.trimEnd());
+  }
+  return out;
+}
+function renderText() {
+  const t = S.txt.replace(/\s+$/, ''); if (!t) return null;
+  const pad = S.tframe ? 16 : 4, maxW = W - pad * 2 - 4;
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  const font = `${S.titalic ? 'italic ' : ''}${S.tbold ? '700 ' : '400 '}${S.tsize}px ${S.font}`;
+  x.font = font; const lines = wrapLines(x, t, maxW), lh = Math.round(S.tsize * 1.2);
+  const h = lines.length * lh + pad * 2;
+  c.width = W; c.height = h; x.font = font; x.textBaseline = 'middle';
+  const bg = S.tinv ? '#000' : '#fff', fg = S.tinv ? '#fff' : '#000';
+  x.fillStyle = bg; x.fillRect(0, 0, W, h); x.fillStyle = fg; x.textAlign = S.talign;
+  const ax = S.talign === 'left' ? pad + 2 : S.talign === 'right' ? W - pad - 2 : W / 2;
+  lines.forEach((l, i) => x.fillText(l, ax, pad + i * lh + lh / 2 + 1));
+  if (S.tframe) { x.strokeStyle = fg; x.lineWidth = 4; x.beginPath(); x.roundRect ? x.roundRect(4, 4, W - 8, h - 8, 12) : x.rect(4, 4, W - 8, h - 8); x.stroke(); }
+  const g = toGray(x, W, h);
+  for (let i = 0; i < g.length; i++) g[i] = 255 * Math.pow(g[i] / 255, 2.2); // farbige Emojis kräftiger
+  return { bits: dither(g, W, h, 'atkinson'), h, over: S.tinv };
+}
+let raf = 0;
+function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(doRender); }
+function doRender() {
+  const im = renderImage(), tx = renderText();
+  $('empty').hidden = !!(im || tx); $('paper').hidden = !(im || tx); $('meta').hidden = !(im || tx);
+  if (!im && !tx) { result = null; return; }
+  const padTop = S.padTop * DOTS_PER_MM;
+  let parts = [];
+  if (im && tx && S.tpos === 'over') {
+    const bits = im.bits.slice(), off = Math.max(0, Math.round((im.h - tx.h) / 2));
+    for (let y = 0; y < tx.h && y + off < im.h; y++) for (let x0 = 0; x0 < W; x0++) {
+      const v = tx.bits[y * W + x0], i = (y + off) * W + x0;
+      if (tx.over) bits[i] = v; else if (v) bits[i] = 1;
+    }
+    parts = [{ bits, h: im.h }];
+  } else if (im && tx) parts = S.tpos === 'above' ? [tx, gap(8), im] : [im, gap(8), tx];
+  else parts = [im || tx];
+  if (padTop) parts.unshift(gap(padTop));
+  const H = parts.reduce((s, p) => s + p.h, 0), bits = new Uint8Array(W * H);
+  let o = 0; for (const p of parts) { bits.set(p.bits, o * W); o += p.h; }
+  result = { bits, h: H };
+  const cv = $('preview'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), id = ctx.createImageData(W, H);
+  for (let i = 0; i < bits.length; i++) { const v = bits[i] ? 24 : 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+  ctx.putImageData(id, 0, 0);
+  $('lenMm').textContent = (H / DOTS_PER_MM).toFixed(0);
+  $('dotsTxt').textContent = `${W} × ${H}`;
+}
+const gap = h => ({ bits: new Uint8Array(W * h), h });
+
+/* ---------- Bluetooth ---------- */
+const SVC = 0xff00, WR = 0xff02, NT = 0xff03;
+let dev = null, chr = null, busy = false;
+if (!navigator.bluetooth) $('bleWarn').classList.add('on');
+function setConn(state, txt) { const p = $('connBtn'); p.className = 'pill ' + (state || ''); $('connTxt').textContent = txt; }
+async function connect(all) {
+  if (!navigator.bluetooth) { toast('Web Bluetooth wird von diesem Browser nicht unterstützt', true); return false; }
+  try {
+    setConn('busy', 'Suche …');
+    dev = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] } : {
+      filters: [{ namePrefix: 'T02' }, { namePrefix: 'Mr.in' }, { namePrefix: 'Phomemo' }, { namePrefix: 'T0' }, { services: [SVC] }],
+      optionalServices: [SVC]
+    });
+    dev.addEventListener('gattserverdisconnected', () => { chr = null; clearInterval(battTimer); $('batt').hidden = true; setConn('', 'Verbinden'); log('Verbindung getrennt'); });
+    await gattConnect();
+    return true;
+  } catch (e) {
+    setConn('', 'Verbinden'); log('Fehler: ' + e.message);
+    if (e.name !== 'NotFoundError') toast('Verbindung fehlgeschlagen: ' + e.message, true);
+    return false;
+  }
+}
+async function gattConnect() {
+  setConn('busy', 'Verbinde …');
+  let lastErr;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const srv = await dev.gatt.connect(); await sleep(150);
+      const svc = await srv.getPrimaryService(SVC);
+      try { chr = await svc.getCharacteristic(WR); }
+      catch { chr = (await svc.getCharacteristics()).find(c => c.properties.writeWithoutResponse || c.properties.write); }
+      if (!chr) throw new Error('Schreib-Kanal nicht gefunden');
+      try { const n = await svc.getCharacteristic(NT); await n.startNotifications(); n.addEventListener('characteristicvaluechanged', ev => onNotify(new Uint8Array(ev.target.value.buffer))); } catch (e) { log('Keine Statusmeldungen: ' + e.message); }
+      log(`Verbunden mit ${dev.name || 'Drucker'} (ohne Antwort: ${chr.properties.writeWithoutResponse})`);
+      setConn('on', dev.name || 'Verbunden'); toast('Drucker verbunden');
+      queryBattery(); clearInterval(battTimer); battTimer = setInterval(() => { if (!busy) queryBattery(); }, 60000);
+      return;
+    } catch (e) { lastErr = e; log('Versuch ' + (i + 1) + ': ' + e.message); await sleep(500 * (i + 1)); }
+  }
+  throw lastErr;
+}
+/* Statusmeldungen: 1A <Typ> <Wert> (Akku 1A 04, Deckel 1A 05, Papier 1A 06) */
+let battTimer = 0;
+async function queryBattery() { try { if (chr && !busy) await chr.writeValueWithoutResponse(new Uint8Array([0x1f, 0x11, 0x08])); } catch (e) { log('Akkuabfrage: ' + e.message); } }
+function onNotify(d) {
+  log('Drucker → ' + hex(d));
+  for (let i = 0; i + 2 < d.length; i++) {
+    if (d[i] !== 0x1a) continue;
+    const t = d[i + 1], v = d[i + 2];
+    if (t === 0x04) {
+      const pct = { 0xa4: 0, 0xa3: 3, 0xa2: 5, 0xa1: 10 }[v] ?? v;
+      if (pct >= 0 && pct <= 100) showBattery(pct);
+    } else if (t === 0x06 && v === 0x88) toast('Kein Papier im Drucker', true);
+    else if (t === 0x05 && v === 0x98) toast('Deckel ist offen', true);
+    else if (t === 0x03 && v === 0xa9) toast('Druckkopf zu heiß, kurz warten', true);
+  }
+}
+function showBattery(p) {
+  const b = $('batt'); b.hidden = false; $('battTxt').textContent = p + ' %'; $('battFill').style.width = p + '%';
+  b.className = 'batt' + (p <= 15 ? ' low' : p <= 35 ? ' mid' : '');
+  if (p <= 10 && !showBattery.warned) { showBattery.warned = true; toast('Akku fast leer (' + p + ' %), bitte laden', true); }
+}
+const hex = a => [...a].map(b => b.toString(16).padStart(2, '0')).join(' ');
+$('connBtn').onclick = async () => { if (busy) return; if (dev && dev.gatt.connected) { dev.gatt.disconnect(); return; } if (dev) { try { await gattConnect(); return; } catch { } } connect(false); };
+$('allDev').onclick = () => connect(true);
+
+const PACE = { normal: [128, 20], slow: [100, 40], fast: [180, 12] };
+async function send(bytes, onProg) {
+  const [cs, dl] = PACE[S.pace] || PACE.normal, noResp = chr.properties.writeWithoutResponse;
+  for (let i = 0; i < bytes.length; i += cs) {
+    const part = bytes.subarray(i, i + cs);
+    if (noResp) await chr.writeValueWithoutResponse(part); else await chr.writeValueWithResponse(part);
+    if (dl) await sleep(dl);
+    onProg && onProg(Math.min(1, (i + cs) / bytes.length));
+  }
+}
+function packRows(bits, y0, n) {
+  const out = new Uint8Array(n * BPL);
+  for (let y = 0; y < n; y++) for (let b = 0; b < BPL; b++) {
+    let v = 0; const base = (y0 + y) * W + b * 8;
+    for (let k = 0; k < 8; k++) if (bits[base + k]) v |= 0x80 >> k;
+    out[y * BPL + b] = v;
+  }
+  return out;
+}
+function buildJob(r) {
+  const chunks = [], push = a => chunks.push(a instanceof Uint8Array ? a : new Uint8Array(a));
+  if (S.proto === 'escpos') {
+    const heat = [40, 60, 80, 100, 120, 140, 160, 200][Math.min(7, Math.max(0, S.density - 1))];
+    push([0x1b, 0x40]); push([0x1b, 0x37, 7, heat, 2]); push([0x1d, 0x7c, S.density]);
+    push([0x1d, 0x76, 0x30, 0x00, BPL, 0x00, r.h & 0xff, (r.h >> 8) & 0xff]);
+    push(packRows(r.bits, 0, r.h));
+    let f = S.feed * DOTS_PER_MM; while (f > 0) { const s = Math.min(255, f); push([0x1b, 0x4a, s]); f -= s; }
+  } else {
+    // Sequenz wie von der Phomemo-App mitgeschnitten (M02/T02-Familie)
+    push([0x1b, 0x40]); push([0x1b, 0x61, 0x01]); push([0x1f, 0x11, 0x02, S.density]);
+    for (let y = 0; y < r.h; y += 255) {
+      const n = Math.min(255, r.h - y);
+      push([0x1d, 0x76, 0x30, 0x00, BPL, 0x00, n, 0x00]);
+      push(packRows(r.bits, y, n));
+    }
+    let f = S.feed * DOTS_PER_MM; while (f > 0) { const s = Math.min(255, f); push([0x1b, 0x4a, s]); f -= s; }
+    push([0x1b, 0x64, 0x02, 0x1b, 0x64, 0x02, 0x1f, 0x11, 0x08, 0x1f, 0x11, 0x0e, 0x1f, 0x11, 0x07, 0x1f, 0x11, 0x09]);
+  }
+  const len = chunks.reduce((s, c) => s + c.length, 0), all = new Uint8Array(len);
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  return all;
+}
+async function printResult(r, copies) {
+  if (busy) return;
+  if (!r) return toast('Erst ein Bild oder Text hinzufügen');
+  if (r.h > 8000) return toast('Zu lang (max. 1 m). Bildbreite verkleinern oder zuschneiden.', true);
+  if (!chr || !dev?.gatt.connected) {
+    if (dev) { try { await gattConnect(); } catch { if (!(await connect(false))) return; } }
+    else if (!(await connect(false))) return;
+  }
+  busy = true; const btn = $('printBtn'), prog = $('prog'), bar = prog.querySelector('i');
+  btn.disabled = true; prog.classList.add('on'); bar.style.width = '0';
+  try {
+    const job = buildJob(r);
+    log(`Druckauftrag: ${r.h} Zeilen, ${job.length} Byte, ${copies}×, Protokoll ${S.proto}, Dichte ${S.density}`);
+    for (let c = 0; c < copies; c++) {
+      btn.textContent = copies > 1 ? `Drucke ${c + 1} von ${copies} …` : 'Drucke …';
+      await send(job, p => bar.style.width = ((c + p) / copies * 100).toFixed(1) + '%');
+      if (c < copies - 1) await sleep(1200 + r.h * 4);
+    }
+    toast(copies > 1 ? `${copies} Kopien gesendet` : 'Gedruckt ✓');
+  } catch (e) { log('Druckfehler: ' + e.message); toast('Druck abgebrochen: ' + e.message, true); }
+  finally { busy = false; btn.disabled = false; btn.textContent = 'Drucken'; setTimeout(() => prog.classList.remove('on'), 800); }
+}
+$('printBtn').onclick = () => printResult(result, S.copies);
+$('testBtn').onclick = () => {
+  // Testmuster: Rahmen, Graustufen-Balken, Text
+  const h = 200, c = document.createElement('canvas'); c.width = W; c.height = h; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, h); x.strokeStyle = '#000'; x.lineWidth = 3; x.strokeRect(2, 2, W - 4, h - 4);
+  for (let i = 0; i < 8; i++) { const v = Math.round(i * 255 / 7); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(12 + i * 45, 80, 45, 50); }
+  x.fillStyle = '#000'; x.font = '700 34px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('T02 Testdruck', W / 2, 52);
+  x.font = '18px system-ui,sans-serif'; x.fillText('Dichte ' + S.density + ' · ' + (S.proto === 'app' ? 'Standard' : 'Alternativ'), W / 2, 165);
+  printResult({ bits: dither(toGray(x, W, h), W, h, 'fs'), h }, 1);
+};
+$('savePng').onclick = () => { if (!result) return toast('Nichts zu speichern'); const a = document.createElement('a'); a.download = 't02-vorschau.png'; a.href = $('preview').toDataURL('image/png'); a.click(); };
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
+</script>
+</body>
+</html>
