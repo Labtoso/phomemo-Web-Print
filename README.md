@@ -7,7 +7,8 @@ Web-App zum Drucken von Bildern und Text auf dem **Phomemo T02** Mini-Thermodruc
 ## Funktionen
 
 - Bild aus Galerie, Kamera, per Drag & Drop oder Einfügen (Strg+V)
-- Drehen, Spiegeln, Zuschneiden, Bildbreite
+- Bild direkt auf dem Etikett verschieben und zoomen (Ziehen, zwei Finger, Mausrad, Eckgriff), Drehen, Spiegeln, Zuschneiden
+- Etikettlänge automatisch oder fest, Ansicht „Original“ oder „Druckansicht“
 - Rastermodi: Floyd-Steinberg, Atkinson, Stucki, Bayer, Schwellwert
 - Helligkeit, Kontrast, Gamma, Schärfe, Invertieren
 - Text mit Schriftarten, Größe, Ausrichtung, Rahmen, Emojis; über, unter oder auf dem Bild
