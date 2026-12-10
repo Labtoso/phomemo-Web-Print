@@ -41,7 +41,7 @@ main{max-width:1040px;margin:0 auto;padding:20px;display:grid;gap:20px;grid-temp
 .stage{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;min-height:300px}
 .paperwrap{width:100%;max-height:64vh;overflow:auto;display:flex;justify-content:center;padding:16px 0;border-radius:8px;background:var(--panel2)}
 .paper{background:#fff;padding:12px 8px;box-shadow:0 2px 12px rgba(0,0,0,.5)}
-#preview{display:block;width:min(384px,76vw);image-rendering:pixelated;image-rendering:crisp-edges}
+#preview{display:block}
 .empty{color:var(--muted);text-align:center;padding:48px 16px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .empty svg{opacity:.5}
 .empty b{color:var(--text);font-size:16px;font-weight:600}
@@ -111,7 +111,6 @@ summary{cursor:pointer;color:var(--muted);font-size:14px}
   header h1 small{display:none}
   .stage{padding:12px;min-height:0;border-radius:10px}
   .paperwrap{max-height:52vh;padding:12px 0}
-  #preview{width:min(384px,calc(100vw - 72px))}
   .tabs{gap:0}.tabs button{flex:1;padding:12px 0;font-size:15px}
   .card{padding:14px;border-radius:10px}
   .btn{min-height:44px;font-size:15px}
@@ -126,6 +125,13 @@ summary{cursor:pointer;color:var(--muted);font-size:14px}
   .stepper button{width:44px;height:50px}
   .printbtn{padding:15px}
 }
+#cvwrap{position:relative;overflow:hidden;touch-action:none;cursor:grab}
+#cvwrap.noimg{touch-action:auto;cursor:default}
+#cvwrap.noimg #sel{display:none}
+#sel{position:absolute;border:1px dashed #3d7eff;pointer-events:none}
+#sel i{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#3d7eff;border:2px solid #fff;pointer-events:auto;cursor:nwse-resize}
+.viewseg{width:100%;max-width:300px}
+#preview.px{image-rendering:pixelated;image-rendering:crisp-edges}
 .drop{outline:2px dashed var(--text);outline-offset:-8px}
 </style>
 </head>
@@ -151,8 +157,9 @@ summary{cursor:pointer;color:var(--muted);font-size:14px}
           <button class="btn" id="emptyText">Nur Text</button>
         </div>
       </div>
-      <div class="paper" id="paper" hidden><canvas id="preview" width="384" height="10"></canvas></div>
+      <div class="paper" id="paper" hidden><div id="cvwrap"><canvas id="preview" width="384" height="10"></canvas><div id="sel"><i id="selH"></i></div></div></div>
     </div>
+    <div class="seg viewseg" id="view"><button data-v="orig">Original</button><button data-v="print" class="act">Druckansicht</button></div>
     <div class="meta" id="meta" hidden>
       <span>Breite <b>48 mm</b></span><span>Länge <b id="lenMm">0</b> mm</span><span><b id="dotsTxt">384 × 0</b> Punkte</span>
     </div>
@@ -181,8 +188,12 @@ summary{cursor:pointer;color:var(--muted);font-size:14px}
         <button class="btn grow" id="cropBtn">Zuschneiden</button>
         <button class="btn grow" id="removeImg">Entfernen</button>
       </div>
-      <div class="field"><label>Bildbreite <output id="o-scale">100 %</output></label><input type="range" id="scale" min="20" max="100" value="100"></div>
-      <p class="hint">Tipp: Für lange Banner das Bild um 90° drehen, dann wird es über die Länge des Papiers gedruckt.</p>
+      <div class="field"><label>Zoom <output id="o-zoom">100 %</output></label><input type="range" id="zoom" min="10" max="400" value="100"></div>
+      <div class="row"><button class="btn grow" id="fitBtn">Einpassen</button><button class="btn grow" id="centerBtn">Zentrieren</button></div>
+      <div class="field"><span class="lbl">Etikettlänge</span>
+        <div class="seg" id="lenMode"><button data-v="auto" class="act">Automatisch</button><button data-v="fixed">Fest</button></div></div>
+      <div class="field" id="lenField"><label>Länge <output id="o-lenMm">40 mm</output></label><input type="range" id="lenMm" min="10" max="300" value="40"></div>
+      <p class="hint">Auf dem Etikett: ziehen zum Verschieben, mit zwei Fingern oder Mausrad zoomen, Ecke ziehen zum Skalieren, Doppeltippen zum Einpassen.</p>
     </div>
 
     <div class="card" id="tab-anpassen">
@@ -291,20 +302,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- Zustand ---------- */
 const DEF = {
-  scale:100, dither:'fs', threshold:128, brightness:0, contrast:0, gamma:100, sharpen:0, invert:false,
+  view:'print', lenMode:'auto', lenMm:40, dither:'fs', threshold:128, brightness:0, contrast:0, gamma:100, sharpen:0, invert:false,
   txt:'', font:"system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif", tpos:'below', tsize:40, talign:'center',
   tbold:true, titalic:false, tframe:false, tinv:false,
   density:4, padTop:0, feed:10, proto:'app', pace:'normal', copies:1
 };
 const S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('t02s') || '{}'));
+let el = { x: 0, y: 0, s: 1 }, imgTop = 0, kDisp = 1;
 let img = null, rot = 0, flipH = false, crop = null, oriented = null, result = null, textOnly = false;
 const save = () => { const c = Object.assign({}, S); delete c.txt; localStorage.setItem('t02s', JSON.stringify(c)); };
 
 /* ---------- UI-Helfer ---------- */
 function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 3200); }
 function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = 1e9; }
-const fmt = { scale:v=>v+' %', gamma:v=>(v/100).toFixed(2), padTop:v=>v+' mm', feed:v=>v+' mm' };
-['scale','threshold','brightness','contrast','gamma','sharpen','tsize','padTop','feed'].forEach(k => {
+const fmt = { lenMm:v=>v+' mm', gamma:v=>(v/100).toFixed(2), padTop:v=>v+' mm', feed:v=>v+' mm' };
+['lenMm','threshold','brightness','contrast','gamma','sharpen','tsize','padTop','feed'].forEach(k => {
   const el = $(k); el.value = S[k];
   const out = () => { const o = $('o-' + k); if (o) o.textContent = (fmt[k] || (v=>v))(+el.value); };
   out(); el.addEventListener('input', () => { S[k] = +el.value; out(); save(); render(); });
@@ -318,7 +330,7 @@ function seg(id, key, num) {
   set(S[key]);
   box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[key] = num ? +b.dataset.v : b.dataset.v; set(S[key]); save(); render(); });
 }
-seg('talign', 'talign'); seg('density', 'density', true);
+seg('talign', 'talign'); seg('view', 'view'); seg('lenMode', 'lenMode'); seg('density', 'density', true);
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('act', x === b));
@@ -348,7 +360,7 @@ $('emptyText').onclick = () => { textOnly = true; showTab('text'); $('txt').focu
 function loadFile(f) {
   if (!f.type.startsWith('image/')) return toast('Das ist keine Bilddatei', true);
   const url = URL.createObjectURL(f), im = new Image();
-  im.onload = () => { img = im; rot = 0; flipH = false; crop = null; buildOriented(); render(); showTab('bild'); };
+  im.onload = () => { img = im; rot = 0; flipH = false; crop = null; buildOriented(); fitImage(); showTab('bild'); };
   im.onerror = () => toast('Bild konnte nicht geladen werden', true);
   im.src = url;
 }
@@ -370,8 +382,8 @@ function buildOriented() {
   x.drawImage(img, -w / 2, -h / 2, w, h);
   oriented = c;
 }
-$('rotL').onclick = () => { if (!img) return; rot = (rot + 270) % 360; crop = null; buildOriented(); render(); };
-$('rotR').onclick = () => { if (!img) return; rot = (rot + 90) % 360; crop = null; buildOriented(); render(); };
+$('rotL').onclick = () => { if (!img) return; rot = (rot + 270) % 360; crop = null; buildOriented(); fitImage(); };
+$('rotR').onclick = () => { if (!img) return; rot = (rot + 90) % 360; crop = null; buildOriented(); fitImage(); };
 $('flip').onclick = () => { if (!img) return; flipH = !flipH; crop = null; buildOriented(); render(); };
 $('removeImg').onclick = () => { img = null; oriented = null; crop = null; render(); };
 
@@ -408,7 +420,7 @@ cbox.addEventListener('pointermove', e => {
 cbox.addEventListener('pointerup', () => { drag = null; if (cr.w < .03 || cr.h < .03) { cr = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(); } });
 $('cropAll').onclick = () => { cr = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(); };
 $('cropCancel').onclick = () => $('cropModal').classList.remove('on');
-$('cropOk').onclick = () => { crop = (cr.w > .99 && cr.h > .99) ? null : cr; $('cropModal').classList.remove('on'); render(); };
+$('cropOk').onclick = () => { crop = (cr.w > .99 && cr.h > .99) ? null : cr; $('cropModal').classList.remove('on'); fitImage(); };
 
 /* ---------- Bildverarbeitung ---------- */
 function toGray(ctx, w, h) {
@@ -459,17 +471,40 @@ function dither(g, w, h, mode) {
   }
   return out;
 }
-function renderImage() {
-  if (!oriented) return null;
+function srcRect() {
   const c0 = crop || { x: 0, y: 0, w: 1, h: 1 };
-  const sx = c0.x * oriented.width, sy = c0.y * oriented.height, sw = c0.w * oriented.width, sh = c0.h * oriented.height;
-  const tw = Math.max(8, Math.round(W * S.scale / 100)), th = Math.max(1, Math.round(tw * sh / sw));
-  const c = document.createElement('canvas'); c.width = W; c.height = th;
+  return { sx: c0.x * oriented.width, sy: c0.y * oriented.height, sw: c0.w * oriented.width, sh: c0.h * oriented.height };
+}
+const elH = () => { const r = srcRect(); return W * el.s * r.sh / r.sw; };
+function areaHeight(textH) {
+  if (S.lenMode === 'auto') return Math.max(1, Math.round(elH()));
+  const rest = S.lenMm * DOTS_PER_MM - S.padTop * DOTS_PER_MM - (textH && S.tpos !== 'over' ? textH + 8 : 0);
+  return Math.max(8, Math.round(rest));
+}
+function fitImage() {
+  if (!oriented) return render();
+  el.s = 1; el.x = 0;
+  const tx = renderText();
+  el.y = S.lenMode === 'auto' ? 0 : Math.round((areaHeight(tx && tx.h) - elH()) / 2);
+  syncZoom(); render();
+}
+function syncZoom() { $('zoom').value = Math.round(el.s * 100); $('o-zoom').textContent = Math.round(el.s * 100) + ' %'; }
+function zoomAt(ns, px, py) {
+  ns = Math.min(4, Math.max(0.1, ns));
+  el.x = px - (px - el.x) * ns / el.s; el.y = py - (py - el.y) * ns / el.s; el.s = ns;
+  if (S.lenMode === 'auto') el.y = 0;
+  syncZoom(); render();
+}
+function renderImage(th) {
+  if (!oriented) return null;
+  const r = srcRect(), h = th;
+  const c = document.createElement('canvas'); c.width = W; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true });
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, th); x.imageSmoothingQuality = 'high';
-  x.drawImage(oriented, sx, sy, sw, sh, Math.round((W - tw) / 2), 0, tw, th);
-  const g = toGray(x, W, th); adjust(g, W, th);
-  return { bits: dither(g, W, th, S.dither), h: th };
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, h); x.imageSmoothingQuality = 'high';
+  const y0 = S.lenMode === 'auto' ? 0 : el.y;
+  x.drawImage(oriented, r.sx, r.sy, r.sw, r.sh, el.x, y0, W * el.s, elH());
+  const g = toGray(x, W, h); adjust(g, W, h);
+  return { bits: dither(g, W, h, S.dither), h, isImg: true };
 }
 function wrapLines(ctx, text, maxW) {
   const out = [];
@@ -503,14 +538,17 @@ function renderText() {
   if (S.tframe) { x.strokeStyle = fg; x.lineWidth = 4; x.beginPath(); x.roundRect ? x.roundRect(4, 4, W - 8, h - 8, 12) : x.rect(4, 4, W - 8, h - 8); x.stroke(); }
   const g = toGray(x, W, h);
   for (let i = 0; i < g.length; i++) g[i] = 255 * Math.pow(g[i] / 255, 2.2); // farbige Emojis kräftiger
-  return { bits: dither(g, W, h, 'atkinson'), h, over: S.tinv };
+  return { bits: dither(g, W, h, 'atkinson'), h, over: S.tinv, c };
 }
 let raf = 0;
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(doRender); }
 function doRender() {
-  const im = renderImage(), tx = renderText();
-  $('empty').hidden = !!(im || tx); $('paper').hidden = !(im || tx); $('meta').hidden = !(im || tx);
-  if (!im && !tx) { result = null; return; }
+  const tx = renderText(), im = oriented ? renderImage(areaHeight(tx && tx.h)) : null;
+  const any = !!(im || tx);
+  $('empty').hidden = any; $('paper').hidden = !any; $('meta').hidden = !any; $('view').hidden = !im;
+  $('lenField').style.display = S.lenMode === 'fixed' ? '' : 'none';
+  $('cvwrap').classList.toggle('noimg', !im);
+  if (!any) { result = null; return; }
   const padTop = S.padTop * DOTS_PER_MM;
   let parts = [];
   if (im && tx && S.tpos === 'over') {
@@ -519,21 +557,95 @@ function doRender() {
       const v = tx.bits[y * W + x0], i = (y + off) * W + x0;
       if (tx.over) bits[i] = v; else if (v) bits[i] = 1;
     }
-    parts = [{ bits, h: im.h }];
+    parts = [{ bits, h: im.h, isImg: true, txOver: { c: tx.c, off } }];
   } else if (im && tx) parts = S.tpos === 'above' ? [tx, gap(8), im] : [im, gap(8), tx];
   else parts = [im || tx];
   if (padTop) parts.unshift(gap(padTop));
   const H = parts.reduce((s, p) => s + p.h, 0), bits = new Uint8Array(W * H);
-  let o = 0; for (const p of parts) { bits.set(p.bits, o * W); o += p.h; }
+  let o = 0; imgTop = 0;
+  for (const p of parts) { if (p.isImg) imgTop = o; bits.set(p.bits, o * W); o += p.h; }
   result = { bits, h: H };
-  const cv = $('preview'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d'), id = ctx.createImageData(W, H);
-  for (let i = 0; i < bits.length; i++) { const v = bits[i] ? 20 : 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
-  ctx.putImageData(id, 0, 0);
+  // Anzeige: ganzzahlige Skalierung, damit die Punkte gleichmäßig aussehen
+  const cv = $('preview'), dpr = window.devicePixelRatio || 1;
+  const avail = Math.min(($('paperwrap').clientWidth || 400) - 40, 520);
+  // Ganzzahlig hochrechnen und weich auf die Anzeigegröße bringen: gleichmäßige Punkte ohne Moiré
+  const cssW = Math.min(avail, 460), n = Math.max(1, Math.ceil(cssW * dpr / W)); kDisp = cssW / W;
+  cv.style.width = cssW + 'px'; cv.style.height = (H * kDisp) + 'px';
+  const orig = S.view === 'orig' && im;
+  if (!orig) {
+    const sm = document.createElement('canvas'); sm.width = W; sm.height = H;
+    const sc = sm.getContext('2d'), id = sc.createImageData(W, H);
+    for (let i = 0; i < bits.length; i++) { const v = bits[i] ? 20 : 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+    sc.putImageData(id, 0, 0);
+    cv.width = W * n; cv.height = H * n;
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(sm, 0, 0, W * n, H * n);
+  } else {
+    cv.width = W * n; cv.height = H * n;
+    const ctx = cv.getContext('2d'); ctx.setTransform(n, 0, 0, n, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
+    let y = 0;
+    for (const p of parts) {
+      if (p.isImg) {
+        const r = srcRect(); ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, p.h); ctx.clip();
+        ctx.filter = S.invert ? 'invert(1)' : 'none';
+        ctx.drawImage(oriented, r.sx, r.sy, r.sw, r.sh, el.x, y + (S.lenMode === 'auto' ? 0 : el.y), W * el.s, elH());
+        ctx.restore();
+        if (p.txOver) { ctx.save(); if (!S.tinv) ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(p.txOver.c, 0, y + p.txOver.off); ctx.restore(); }
+      } else if (p.c) ctx.drawImage(p.c, 0, y);
+      y += p.h;
+    }
+  }
+  // Auswahlrahmen
+  if (im) {
+    const sel = $('sel').style, ey = imgTop + (S.lenMode === 'auto' ? 0 : el.y);
+    sel.left = el.x * kDisp + 'px'; sel.top = ey * kDisp + 'px'; sel.width = W * el.s * kDisp + 'px'; sel.height = elH() * kDisp + 'px';
+  }
   $('lenMm').textContent = (H / DOTS_PER_MM).toFixed(0);
   $('dotsTxt').textContent = `${W} × ${H}`;
 }
 const gap = h => ({ bits: new Uint8Array(W * h), h });
+
+/* ---------- Direktes Bearbeiten auf dem Etikett ---------- */
+const cw = $('cvwrap'), ptrs = new Map(); let gest = null;
+function dotPos(e) { const b = $('preview').getBoundingClientRect(); return { x: (e.clientX - b.left) / kDisp, y: (e.clientY - b.top) / kDisp - imgTop }; }
+function startGesture() {
+  const ps = [...ptrs.values()];
+  if (ps.length >= 2) {
+    const a = ps[0], b = ps[1];
+    gest = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), s: el.s, ex: el.x, ey: el.y, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  } else if (ps.length === 1) gest = { mode: gest?.mode === 'resize' ? 'resize' : 'move', px: ps[0].x, py: ps[0].y, ex: el.x, ey: el.y, s: el.s };
+  else gest = null;
+}
+cw.addEventListener('pointerdown', e => {
+  if (!oriented) return;
+  cw.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, dotPos(e));
+  if (e.target.id === 'selH' && ptrs.size === 1) gest = { mode: 'resize' };
+  startGesture();
+});
+cw.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId) || !gest) return;
+  ptrs.set(e.pointerId, dotPos(e)); const ps = [...ptrs.values()];
+  if (gest.mode === 'pinch' && ps.length >= 2) {
+    const a = ps[0], b = ps[1], d = Math.hypot(a.x - b.x, a.y - b.y), ns = Math.min(4, Math.max(0.1, gest.s * d / gest.d));
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    el.s = ns; el.x = mx - (gest.mx - gest.ex) * ns / gest.s; el.y = my - (gest.my - gest.ey) * ns / gest.s;
+  } else if (gest.mode === 'resize') {
+    const p = ps[0], ns = Math.min(4, Math.max(0.1, (p.x - el.x) / W)); el.s = ns;
+  } else if (gest.mode === 'move') {
+    el.x = gest.ex + ps[0].x - gest.px; el.y = gest.ey + ps[0].y - gest.py;
+  }
+  if (S.lenMode === 'auto') el.y = 0;
+  syncZoom(); render();
+});
+const endPtr = e => { ptrs.delete(e.pointerId); if (gest?.mode === 'resize' && !ptrs.size) gest = null; startGesture(); };
+cw.addEventListener('pointerup', endPtr); cw.addEventListener('pointercancel', endPtr);
+cw.addEventListener('wheel', e => { if (!oriented) return; e.preventDefault(); const p = dotPos(e); zoomAt(el.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08), p.x, p.y); }, { passive: false });
+cw.addEventListener('dblclick', () => oriented && fitImage());
+$('zoom').addEventListener('input', e => { if (!oriented) return; zoomAt(+e.target.value / 100, el.x + W * el.s / 2, el.y + elH() / 2); });
+$('fitBtn').onclick = fitImage;
+$('centerBtn').onclick = () => { if (!oriented) return; el.x = (W - W * el.s) / 2; if (S.lenMode === 'fixed') { const tx = renderText(); el.y = (areaHeight(tx && tx.h) - elH()) / 2; } render(); };
+$('lenMode').addEventListener('click', () => setTimeout(fitImage));
+window.addEventListener('resize', render);
 
 /* ---------- Bluetooth ---------- */
 const SVC = 0xff00, WR = 0xff02, NT = 0xff03;
@@ -675,7 +787,12 @@ $('testBtn').onclick = () => {
   x.font = '18px system-ui,sans-serif'; x.fillText('Dichte ' + S.density + ' · ' + (S.proto === 'app' ? 'Standard' : 'Alternativ'), W / 2, 165);
   printResult({ bits: dither(toGray(x, W, h), W, h, 'fs'), h }, 1);
 };
-$('savePng').onclick = () => { if (!result) return toast('Nichts zu speichern'); const a = document.createElement('a'); a.download = 't02-vorschau.png'; a.href = $('preview').toDataURL('image/png'); a.click(); };
+$('savePng').onclick = () => {
+  if (!result) return toast('Nichts zu speichern');
+  const c = document.createElement('canvas'); c.width = W; c.height = result.h; const x = c.getContext('2d'), id = x.createImageData(W, result.h);
+  for (let i = 0; i < result.bits.length; i++) { const v = result.bits[i] ? 0 : 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+  x.putImageData(id, 0, 0); const a = document.createElement('a'); a.download = 't02-vorschau.png'; a.href = c.toDataURL('image/png'); a.click();
+};
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
