@@ -118,7 +118,7 @@ textarea{min-height:76px;resize:none}
 .pv .hd h3{flex:1;text-align:center;font-size:17px}
 .pvimg{flex:1;overflow:auto;display:flex;justify-content:center;padding:14px;background:var(--bg);margin:0 14px;border-radius:12px;min-height:120px}
 .pvimg canvas{background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.4)}
-.pvset{padding:14px 16px 4px;display:flex;flex-direction:column;gap:12px}
+.pvset{padding:14px 16px 4px;overflow:auto;max-height:46vh;display:flex;flex-direction:column;gap:12px}
 .lbl{font-size:13px;color:var(--mu);margin-bottom:6px}
 .stepper{display:flex;align-items:center;background:var(--s2);border-radius:10px}
 .stepper button{width:44px;height:42px;font-size:20px}
@@ -194,7 +194,6 @@ textarea{min-height:76px;resize:none}
   <div class="body">
     <div><div class="lbl">Protokoll</div><select id="proto"><option value="app">Standard (wie Phomemo-App)</option><option value="escpos">Alternativ (ESC/POS mit Heizzeit)</option></select></div>
     <div><div class="lbl">Übertragung</div><select id="pace"><option value="normal">Normal</option><option value="slow">Langsam (bei Streifen oder Abbrüchen)</option><option value="fast">Schnell</option></select></div>
-    <div><div class="lbl">Vorschub nach dem Druck</div><div class="slrow" style="padding:0"><input type="range" id="feed" min="0" max="30"><output id="feedO"></output></div></div>
     <button class="btn" id="allDev">Alle Bluetooth-Geräte anzeigen</button>
     <div><div class="lbl">Protokoll-Log</div><div id="log"></div></div>
   </div>
@@ -207,6 +206,8 @@ textarea{min-height:76px;resize:none}
     <div class="pvimg"><canvas id="pvCanvas"></canvas></div>
     <div class="pvset">
       <div><div class="lbl">Druckdichte</div><div class="seg" id="density"><button data-v="2">Hell</button><button data-v="4">Normal</button><button data-v="6">Dunkel</button><button data-v="8">Sehr dunkel</button></div></div>
+      <div class="row"><div style="flex:1"><div class="lbl">Vorschub vorher</div><div class="slrow" style="padding:0"><input type="range" id="feedB" min="0" max="30"><output id="feedBO" style="width:48px"></output></div></div>
+        <div style="flex:1"><div class="lbl">Vorschub nachher</div><div class="slrow" style="padding:0"><input type="range" id="feed" min="0" max="30"><output id="feedO" style="width:48px"></output></div></div></div>
       <label class="toggle" id="pvInvRow">Ganzes Etikett invertieren (weiß auf schwarz)<input type="checkbox" id="pvInv"></label>
       <div class="row"><div style="flex:1"><div class="lbl">Kopien</div><div class="stepper" style="width:max-content"><button id="cMinus">−</button><span id="copies">1</span><button id="cPlus">+</button></div></div>
         <div style="text-align:right;color:var(--mu);font-size:13px" id="pvInfo"></div></div>
@@ -224,7 +225,7 @@ textarea{min-height:76px;resize:none}
 const W = 384, BPL = 48, MM = 8;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DEF = { density: 4, copies: 1, feed: 10, proto: 'app', pace: 'normal' };
+const DEF = { density: 4, copies: 1, feed: 10, feedBefore: 0, proto: 'app', pace: 'normal' };
 const S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('t02') || '{}'));
 const save = () => localStorage.setItem('t02', JSON.stringify(S));
 const ICON = {
@@ -808,13 +809,14 @@ function packRows(bits, y0, n) {
 function buildJob(r) {
   const ch = [], push = a => ch.push(a instanceof Uint8Array ? a : new Uint8Array(a));
   const feed = () => { let f = S.feed * MM; while (f > 0) { const s = Math.min(255, f); push([0x1b, 0x4a, s]); f -= s; } };
+  const pre = () => { let f = S.feedBefore * MM; while (f > 0) { const s = Math.min(255, f); push([0x1b, 0x4a, s]); f -= s; } };
   if (S.proto === 'escpos') {
     const heat = [40, 60, 80, 100, 120, 140, 160, 200][Math.min(7, Math.max(0, S.density - 1))];
-    push([0x1b, 0x40]); push([0x1b, 0x37, 7, heat, 2]); push([0x1d, 0x7c, S.density]);
+    push([0x1b, 0x40]); push([0x1b, 0x37, 7, heat, 2]); push([0x1d, 0x7c, S.density]); pre();
     push([0x1d, 0x76, 0x30, 0x00, BPL, 0x00, r.h & 0xff, (r.h >> 8) & 0xff]); push(packRows(r.bits, 0, r.h)); feed();
   } else {
     // Ablauf wie von der Phomemo-App mitgeschnitten (M02/T02-Familie)
-    push([0x1b, 0x40]); push([0x1b, 0x61, 0x01]); push([0x1f, 0x11, 0x02, S.density]);
+    push([0x1b, 0x40]); push([0x1b, 0x61, 0x01]); push([0x1f, 0x11, 0x02, S.density]); pre();
     for (let y = 0; y < r.h; y += 255) { const n = Math.min(255, r.h - y); push([0x1d, 0x76, 0x30, 0x00, BPL, 0x00, n, 0x00]); push(packRows(r.bits, y, n)); }
     feed();
     push([0x1b, 0x64, 0x02, 0x1b, 0x64, 0x02, 0x1f, 0x11, 0x08, 0x1f, 0x11, 0x0e, 0x1f, 0x11, 0x07, 0x1f, 0x11, 0x09]);
@@ -840,21 +842,29 @@ async function printBits(r, copies) {
 
 /* ---------- Druckvorschau ---------- */
 let pvBits = null, pvInvert = false;
-function openPreview(r) {
-  pvBits = r; const cv = $('pvCanvas'), n = 2; cv.width = W * n; cv.height = r.h * n;
+// Vorschau: Dichte als Tintenstärke, Vorschub als leerer Papierrand
+const INK = { 2: [125, 0], 4: [55, 0], 6: [22, .45], 8: [5, .9] };
+function drawPreview() {
+  const r = pvBits, n = 3, fb = S.feedBefore * MM, fa = S.feed * MM, H = fb + r.h + fa;
+  const [ink, bleed] = INK[S.density] || INK[4];
   const sm = canvas(W, r.h), sx = sm.getContext('2d'), id = sx.createImageData(W, r.h);
-  for (let i = 0; i < r.bits.length; i++) { const v = r.bits[i] ? 20 : 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
-  sx.putImageData(id, 0, 0); const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(sm, 0, 0, W * n, r.h * n);
+  for (let i = 0; i < r.bits.length; i++) { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = ink; id.data[i * 4 + 3] = r.bits[i] ? 255 : 0; }
+  sx.putImageData(id, 0, 0);
+  const cv = $('pvCanvas'); cv.width = W * n; cv.height = H * n;
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.imageSmoothingEnabled = false;
+  if (bleed) { x.globalAlpha = bleed; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) x.drawImage(sm, dx, fb * n + dy, W * n, r.h * n); x.globalAlpha = 1; }
+  x.drawImage(sm, 0, fb * n, W * n, r.h * n);
+  if (fb || fa) { x.strokeStyle = 'rgba(239,107,115,.7)'; x.setLineDash([8, 6]); x.lineWidth = 2; x.beginPath(); if (fb) { x.moveTo(0, fb * n); x.lineTo(W * n, fb * n); } if (fa) { x.moveTo(0, (fb + r.h) * n); x.lineTo(W * n, (fb + r.h) * n); } x.stroke(); }
   cv.style.width = Math.min(innerWidth - 60, 340) + 'px';
-  $('pvInfo').textContent = `48 × ${(r.h / MM).toFixed(0)} mm`;
-  $('pvModal').hidden = false;
+  $('pvInfo').textContent = `48 × ${(H / MM).toFixed(0)} mm Papier`;
 }
+function openPreview(r) { pvBits = r; drawPreview(); $('pvModal').hidden = false; }
 $('edPrint').onclick = () => { $('pvInvRow').hidden = false; if (!els.length) return toast('Etikett ist leer'); sel = null; tool = null; afterChange(); openPreview(renderBits()); };
 $('pvInv').onchange = e => { pvInvert = e.target.checked; openPreview(renderBits()); };
 $('pvX').onclick = () => { if (!busy) $('pvModal').hidden = true; };
 $('printBtn').onclick = () => printBits(pvBits, S.copies);
 const segD = $('density'), updD = () => segD.querySelectorAll('button').forEach(b => b.classList.toggle('act', +b.dataset.v === S.density));
-segD.onclick = e => { const b = e.target.closest('button'); if (b) { S.density = +b.dataset.v; save(); updD(); } }; updD();
+segD.onclick = e => { const b = e.target.closest('button'); if (b) { S.density = +b.dataset.v; save(); updD(); if (pvBits) drawPreview(); } }; updD();
 updUndo();
 const updC = () => $('copies').textContent = S.copies;
 $('cMinus').onclick = () => { S.copies = Math.max(1, S.copies - 1); save(); updC(); };
@@ -870,8 +880,10 @@ $('goTest').onclick = () => {
 
 /* ---------- Einstellungen ---------- */
 ['proto', 'pace'].forEach(k2 => { const el = $(k2); el.value = S[k2]; el.onchange = () => { S[k2] = el.value; save(); }; });
-$('feed').value = S.feed; $('feedO').textContent = S.feed + ' mm';
-$('feed').oninput = e => { S.feed = +e.target.value; $('feedO').textContent = S.feed + ' mm'; save(); };
+[['feed', 'feed'], ['feedB', 'feedBefore']].forEach(([id, key]) => {
+  const r = $(id), o = $(id + 'O'), upd = () => o.textContent = S[key] + ' mm';
+  r.value = S[key]; upd(); r.oninput = () => { S[key] = +r.value; upd(); save(); if (pvBits) drawPreview(); };
+});
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

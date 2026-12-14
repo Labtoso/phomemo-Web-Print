@@ -23,6 +23,7 @@ Web-App zum Drucken von Bildern und Text auf dem **Phomemo T02** Mini-Thermodruc
 - Bilder und Formen frei dehnen und stauchen (Seitengriffe)
 - Formen (Rechteck, Kreis, Linie), Kopieren, Nach vorn, Rückgängig und Wiederholen
 - Vorlagen: To-do-Liste, Datum, Glückskeks, Namensschild, Umzugskarton, Preisschild
+- Druckvorschau zeigt die gewählte Dichte, Vorschub vor und nach dem Druck einstellbar
 - Text mit Rahmen, Banner-Modus, Testdruck
 
 ## Voraussetzungen
