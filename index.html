@@ -324,7 +324,7 @@ function dither(g, w, h, dm, thr, mask) {
 
 /* ---------- Elemente ---------- */
 let els = [], sel = null, mode = 'image', labelFixed = 0; // labelFixed: 0 = automatisch, sonst Länge in Punkten
-let tool = null, sheetOpen = true;
+let tool = null, sheetOpen = true, focusEdit = false;
 function orient(img, rot, fh, fv) {
   const max = 1400, s = Math.min(1, max / Math.max(img.width, img.height));
   const w = Math.round(img.width * s), h = Math.round(img.height * s), sw = rot % 180 ? h : w, sh = rot % 180 ? w : h;
@@ -342,7 +342,7 @@ function addImage(img) {
 function addText(txt, size) {
   const el = { type: 'text', text: txt, font: FONTS[0].v, size: size || 40, bold: true, italic: false, align: 'center', r: 0, locked: false };
   measureText(el); el.x = W / 2; el.y = el.h / 2 + 8 + contentBottom(el);
-  els.push(el); sel = el; tool = 'edit'; afterChange();
+  els.push(el); sel = el; tool = 'edit'; focusEdit = true; afterChange();
 }
 function contentBottom(except) { let b = 0; for (const e of els) if (e !== except) b = Math.max(b, bbox(e).y1); return b; }
 function bbox(e) { const c = Math.abs(Math.cos(e.r)), s = Math.abs(Math.sin(e.r)), hw = (e.w * c + e.h * s) / 2, hh = (e.w * s + e.h * c) / 2; return { x0: e.x - hw, x1: e.x + hw, y0: e.y - hh, y1: e.y + hh }; }
@@ -430,12 +430,13 @@ function scaleTo(e, s0, f) {
   else { e.w = Math.max(16, s0.w * f); e.h = e.w * cropAspect(e); }
 }
 pb.addEventListener('pointerdown', e => {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const p = local(e), h = e.target.closest('[data-h]')?.dataset.h;
   if (h === 'del') { els = els.filter(x => x !== sel); sel = null; tool = null; afterChange(); return; }
   if (h === 'lock') { sel.locked = !sel.locked; draw(); return; }
   pb.setPointerCapture(e.pointerId); ptr.set(e.pointerId, p);
   if (h === 'rs' && !sel.locked) { g0 = { m: 'rs', a: Math.atan2(p.y - sel.y, p.x - sel.x), d: Math.hypot(p.x - sel.x, p.y - sel.y), s: snapshot(sel) }; return; }
-  if (ptr.size === 1) { const t = hit(p); if (t !== sel) { sel = t; tool = t ? (t.type === 'img' ? 'filter' : 'edit') : null; afterChange(); } }
+  if (ptr.size === 1) { const t = hit(p); if (t !== sel) { sel = t; tool = t ? (t.type === 'img' ? 'filter' : 'style') : null; afterChange(); } }
   startG();
 });
 pb.addEventListener('pointermove', e => {
@@ -454,6 +455,7 @@ function snapRot(e) { const q = Math.PI / 2, n = Math.round(e.r / q); if (Math.a
 const up = e => { ptr.delete(e.pointerId); if (g0?.m === 'rs' && !ptr.size) g0 = null; startG(); };
 pb.addEventListener('pointerup', up); pb.addEventListener('pointercancel', up);
 pb.addEventListener('wheel', e => { if (!sel || sel.locked) return; e.preventDefault(); scaleTo(sel, snapshot(sel), e.deltaY < 0 ? 1.06 : 1 / 1.06); draw(); }, { passive: false });
+pb.addEventListener('dblclick', e => { const t = hit(local(e)); if (t?.type === 'text') { sel = t; tool = 'edit'; focusEdit = true; afterChange(); } });
 $('stagewrap').addEventListener('pointerdown', e => { if (e.target === $('stagewrap')) { sel = null; tool = null; afterChange(); } });
 
 /* ---------- Untere Werkzeugleiste ---------- */
@@ -476,6 +478,7 @@ function onTool(id) {
   if (id === 'crop') return openCrop(sel);
   if (id === 'addImg') return pickImage(addImage);
   if (id === 'addText') return addText('Text');
+  if (id === 'edit') focusEdit = true;
   tool = id; sheetOpen = true; $('sheet').classList.remove('closed'); buildSheet();
 }
 function renderPanel() {
@@ -513,7 +516,7 @@ function renderPanel() {
   } else if (tool === 'edit') {
     h(`<textarea id="tIn" placeholder="Text eingeben"></textarea>`);
     const t = $('tIn'); t.value = sel.text; t.oninput = () => { sel.text = t.value; measureText(sel); draw(); };
-    if (sel.text === 'Text') { t.select(); }
+    if (focusEdit) { focusEdit = false; t.focus(); if (sel.text === 'Text') t.select(); }
   } else if (tool === 'font') {
     h(`<div class="chips">${FONTS.map((f, i) => `<button class="chip${sel.font === f.v ? ' act' : ''}" data-i="${i}" style="font-family:${f.v.replace(/"/g, "'")}">${f.n}</button>`).join('')}</div>`);
     p.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { sel.font = FONTS[b.dataset.i].v; measureText(sel); afterChange(); });
