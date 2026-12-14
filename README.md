@@ -20,6 +20,7 @@ Web-App zum Drucken von Bildern und Text auf dem **Phomemo T02** Mini-Thermodruc
 ## Neu in Version 2
 
 - Weiß auf Schwarz: für Bilder, Texte und auf Wunsch das ganze Etikett
+- Bilder und Formen frei dehnen und stauchen (Seitengriffe)
 - Formen (Rechteck, Kreis, Linie), Kopieren, Nach vorn, Rückgängig und Wiederholen
 - Vorlagen: To-do-Liste, Datum, Glückskeks, Namensschild, Umzugskarton, Preisschild
 - Text mit Rahmen, Banner-Modus, Testdruck

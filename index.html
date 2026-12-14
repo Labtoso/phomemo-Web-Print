@@ -59,7 +59,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .selbox{position:absolute;border:2px solid var(--ac);pointer-events:none}
 .selbox .h{position:absolute;width:30px;height:30px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;pointer-events:auto;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .selbox .h svg{width:16px;height:16px;stroke-width:2.4;pointer-events:none}
-.selbox .h.del{left:0;top:0}.selbox .h.lock{left:50%;top:0;border-radius:8px;width:30px;height:28px}.selbox .h.rs{left:100%;top:100%}
+.selbox .h.del{left:0;top:0}.selbox .h.sx{left:100%;top:50%;width:14px;height:34px;border-radius:7px}.selbox .h.sy{left:50%;top:100%;width:34px;height:14px;border-radius:7px}.selbox .h.lock{left:50%;top:0;border-radius:8px;width:30px;height:28px}.selbox .h.rs{left:100%;top:100%}
 .selbox.locked{border-style:dashed}
 .lenhint{position:absolute;right:-2px;bottom:-26px;font-size:12px;color:var(--mu);white-space:nowrap}
 .sheet{background:var(--s1);border-top-left-radius:18px;border-top-right-radius:18px;position:relative;border-top:1px solid var(--line)}
@@ -432,7 +432,7 @@ function draw() {
   if (sel) {
     const b = document.createElement('div'); b.className = 'selbox' + (sel.locked ? ' locked' : '');
     Object.assign(b.style, { left: (sel.x - sel.w / 2) * k + 'px', top: (sel.y - sel.h / 2) * k + 'px', width: sel.w * k + 'px', height: sel.h * k + 'px', transform: `rotate(${sel.r}rad)` });
-    b.innerHTML = `<button class="h del" data-h="del">${ICON.del}</button><button class="h lock" data-h="lock">${sel.locked ? ICON.lock : ICON.unlock}</button><button class="h rs" data-h="rs">${ICON.rs}</button>`;
+    b.innerHTML = `<button class="h del" data-h="del">${ICON.del}</button><button class="h lock" data-h="lock">${sel.locked ? ICON.lock : ICON.unlock}</button><button class="h rs" data-h="rs">${ICON.rs}</button>${sel.type !== 'text' ? '<button class="h sx" data-h="sx"></button>' + (sel.kind !== 'line' ? '<button class="h sy" data-h="sy"></button>' : '') : ''}`;
     ov.appendChild(b);
   }
 }
@@ -452,6 +452,7 @@ function hit(p) {
 function snapshot(e) { return { x: e.x, y: e.y, w: e.w, h: e.h, r: e.r, size: e.size }; }
 function startG() {
   const ps = [...ptr.values()];
+  if (['sx', 'sy'].includes(g0?.m) && ps.length === 1) return;
   if (!sel || sel.locked) { g0 = null; return; }
   if (ps.length >= 2) { const [a, b] = ps; g0 = { m: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, s: snapshot(sel) }; }
   else if (ps.length === 1 && g0?.m !== 'rs') g0 = { m: 'move', px: ps[0].x, py: ps[0].y, s: snapshot(sel) };
@@ -460,7 +461,7 @@ function scaleTo(e, s0, f) {
   f = Math.max(0.05, f);
   if (e.type === 'text') { e.size = Math.max(8, Math.min(400, s0.size * f)); measureText(e); }
   else if (e.type === 'shape') { e.w = Math.max(10, s0.w * f); e.h = e.kind === 'line' ? s0.h : Math.max(10, s0.h * f); }
-  else { e.w = Math.max(16, s0.w * f); e.h = e.w * cropAspect(e); }
+  else { e.w = Math.max(16, s0.w * f); e.h = Math.max(8, s0.h * f); }
 }
 pb.addEventListener('pointerdown', e => {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -469,6 +470,7 @@ pb.addEventListener('pointerdown', e => {
   if (h === 'lock') { sel.locked = !sel.locked; draw(); return; }
   pb.setPointerCapture(e.pointerId); ptr.set(e.pointerId, p);
   if (!ptr.size || ptr.size === 1) { const t0 = h === 'rs' ? sel : hit(p); if (t0 && !t0.locked) pushUndo(); }
+  if ((h === 'sx' || h === 'sy') && !sel.locked) { g0 = { m: h, s: snapshot(sel) }; return; }
   if (h === 'rs' && !sel.locked) { g0 = { m: 'rs', a: Math.atan2(p.y - sel.y, p.x - sel.x), d: Math.hypot(p.x - sel.x, p.y - sel.y), s: snapshot(sel) }; return; }
   if (ptr.size === 1) { const t = hit(p); if (t !== sel) { sel = t; tool = t ? ({ img: 'filter', text: 'style', shape: 'shapeStyle' })[t.type] : null; afterChange(); } }
   startG();
@@ -478,6 +480,11 @@ pb.addEventListener('pointermove', e => {
   ptr.set(e.pointerId, local(e)); const ps = [...ptr.values()], s0 = g0.s;
   if (g0.m === 'move') { sel.x = s0.x + ps[0].x - g0.px; sel.y = s0.y + ps[0].y - g0.py; }
   else if (g0.m === 'rs') { const p = ps[0]; sel.r = s0.r + Math.atan2(p.y - s0.y, p.x - s0.x) - g0.a; snapRot(sel); scaleTo(sel, s0, Math.hypot(p.x - s0.x, p.y - s0.y) / g0.d); }
+  else if (g0.m === 'sx' || g0.m === 'sy') {
+    // Dehnen/Stauchen entlang der eigenen Achse, Mitte bleibt
+    const p = ps[0], dx = p.x - s0.x, dy = p.y - s0.y, c = Math.cos(s0.r), sn = Math.sin(s0.r);
+    if (g0.m === 'sx') sel.w = Math.max(12, 2 * (dx * c + dy * sn)); else sel.h = Math.max(12, 2 * (-dx * sn + dy * c));
+  }
   else if (g0.m === 'pinch' && ps.length >= 2) {
     const [a, b] = ps; scaleTo(sel, s0, Math.hypot(a.x - b.x, a.y - b.y) / g0.d);
     sel.r = s0.r + Math.atan2(b.y - a.y, b.x - a.x) - g0.a; snapRot(sel);
@@ -486,7 +493,7 @@ pb.addEventListener('pointermove', e => {
   draw();
 });
 function snapRot(e) { const q = Math.PI / 2, n = Math.round(e.r / q); if (Math.abs(e.r - n * q) < 0.06) e.r = n * q; }
-const up = e => { ptr.delete(e.pointerId); if (g0?.m === 'rs' && !ptr.size) g0 = null; startG(); };
+const up = e => { ptr.delete(e.pointerId); if (['rs', 'sx', 'sy'].includes(g0?.m) && !ptr.size) g0 = null; startG(); };
 pb.addEventListener('pointerup', up); pb.addEventListener('pointercancel', up);
 pb.addEventListener('wheel', e => { if (!sel || sel.locked) return; e.preventDefault(); scaleTo(sel, snapshot(sel), e.deltaY < 0 ? 1.06 : 1 / 1.06); draw(); }, { passive: false });
 pb.addEventListener('dblclick', e => { const t = hit(local(e)); if (t?.type === 'text') { sel = t; tool = 'edit'; focusEdit = true; afterChange(); } });
