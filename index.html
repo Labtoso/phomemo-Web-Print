@@ -162,7 +162,7 @@ textarea{min-height:76px;resize:none}
     <button class="tool" id="goSet"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</button>
   </div>
   <p class="foot" id="foot"></p>
-  <p class="foot legal"><a href="https://labtoso.de/Impressum" target="_blank" rel="noopener">Impressum</a> · <a href="#" id="goPrivacy">Datenschutz</a></p>
+  <p class="foot legal"><a href="https://labtoso.de/impressum/" target="_blank" rel="noopener">Impressum</a> · <a href="#" id="goPrivacy">Datenschutz</a></p>
 </section>
 
 <!-- Editor -->
@@ -201,7 +201,7 @@ textarea{min-height:76px;resize:none}
     <div><div class="lbl">Übertragung</div><select id="pace"><option value="normal">Normal</option><option value="slow">Langsam (bei Streifen oder Abbrüchen)</option><option value="fast">Schnell</option></select></div>
     <button class="btn" id="allDev">Alle Bluetooth-Geräte anzeigen</button>
     <div><div class="lbl">Protokoll-Log</div><div id="log"></div></div>
-    <p class="foot legal" style="margin:0;padding:0"><a href="https://labtoso.de/Impressum" target="_blank" rel="noopener">Impressum</a> · <a href="#" onclick="show('privacy');return false">Datenschutz</a></p>
+    <p class="foot legal" style="margin:0;padding:0"><a href="https://labtoso.de/impressum/" target="_blank" rel="noopener">Impressum</a> · <a href="#" onclick="show('privacy');return false">Datenschutz</a></p>
   </div>
 </section>
 
@@ -745,12 +745,12 @@ $('goNote').onclick = () => { newDoc(L('Notiz', 'Note')); show('editor'); addTex
 $('goBanner').onclick = () => { newDoc('Banner'); show('editor'); addText('BANNER', 200); sel.r = Math.PI / 2; afterChange(); };
 $('goSet').onclick = () => show('settings');
 $('goPrivacy').onclick = e => { e.preventDefault(); show('privacy'); };
-$('privBody').innerHTML = L(`<p>Verantwortlich: siehe <a href="https://labtoso.de/Impressum" target="_blank" rel="noopener" style="color:var(--ac)">Impressum</a>.</p>
+$('privBody').innerHTML = L(`<p>Verantwortlich: siehe <a href="https://labtoso.de/impressum/" target="_blank" rel="noopener" style="color:var(--ac)">Impressum</a>.</p>
 <h4>Keine Datenübertragung</h4><p>Inkless läuft vollständig in deinem Browser. Bilder, Texte und Etiketten werden nur auf deinem Gerät verarbeitet und direkt per Bluetooth an deinen Drucker gesendet. Es gibt kein Konto, keinen Server der App, keine Cookies, kein Tracking und keine Analyse.</p>
 <h4>Lokale Speicherung</h4><p>Einstellungen wie Sprache, Druckermodell und Druckdichte werden im lokalen Speicher deines Browsers (localStorage) abgelegt. Für die Offline-Nutzung werden die Dateien der App im Browser-Cache gespeichert. Beides kannst du jederzeit über die Browser-Einstellungen löschen.</p>
 <h4>Hosting</h4><p>Die Seite wird über GitHub Pages (GitHub Inc., USA) ausgeliefert. Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie die IP-Adresse in Server-Logs. Details: <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener" style="color:var(--ac)">Datenschutzerklärung von GitHub</a>.</p>
 <h4>Bluetooth</h4><p>Die Verbindung zum Drucker läuft über die Web-Bluetooth-Schnittstelle deines Browsers. Welche Geräte die Seite sehen darf, entscheidest du selbst im Auswahldialog des Browsers.</p>`,
-`<p>Controller: see <a href="https://labtoso.de/Impressum" target="_blank" rel="noopener" style="color:var(--ac)">legal notice (Impressum)</a>.</p>
+`<p>Controller: see <a href="https://labtoso.de/impressum/" target="_blank" rel="noopener" style="color:var(--ac)">legal notice (Impressum)</a>.</p>
 <h4>No data transfer</h4><p>Inkless runs entirely in your browser. Images, text and labels are processed only on your device and sent directly to your printer over Bluetooth. There is no account, no app server, no cookies, no tracking and no analytics.</p>
 <h4>Local storage</h4><p>Settings such as language, printer model and density are kept in your browser's local storage. For offline use the app files are stored in the browser cache. You can delete both at any time in your browser settings.</p>
 <h4>Hosting</h4><p>The site is served by GitHub Pages (GitHub Inc., USA). When you open it, GitHub processes technically necessary data such as your IP address in server logs. Details: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener" style="color:var(--ac)">GitHub privacy statement</a>.</p>
