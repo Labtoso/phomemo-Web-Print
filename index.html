@@ -48,6 +48,8 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .tool{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:12px;font-size:13px;color:var(--tx)}
 .tool svg{width:28px;height:28px}
 .tool:active{background:var(--s2)}
+.legal a{color:var(--mu);text-decoration:none;padding:8px}.legal{margin-top:-18px}
+#privacy .body{padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px;font-size:14px;color:var(--tx)}#privacy h4{font-size:15px;margin-top:6px}#privacy p{color:#c9c7c1}
 .foot{color:var(--mu);font-size:12px;text-align:center;padding:0 24px 30px}
 /* Editor */
 #stagewrap{flex:1;overflow:auto;padding:18px 0 40px;display:flex;justify-content:center;align-items:flex-start;background:var(--bg)}
@@ -160,6 +162,7 @@ textarea{min-height:76px;resize:none}
     <button class="tool" id="goSet"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</button>
   </div>
   <p class="foot" id="foot"></p>
+  <p class="foot legal"><a href="https://labtoso.de/Impressum" target="_blank" rel="noopener">Impressum</a> · <a href="#" id="goPrivacy">Datenschutz</a></p>
 </section>
 
 <!-- Editor -->
@@ -198,7 +201,14 @@ textarea{min-height:76px;resize:none}
     <div><div class="lbl">Übertragung</div><select id="pace"><option value="normal">Normal</option><option value="slow">Langsam (bei Streifen oder Abbrüchen)</option><option value="fast">Schnell</option></select></div>
     <button class="btn" id="allDev">Alle Bluetooth-Geräte anzeigen</button>
     <div><div class="lbl">Protokoll-Log</div><div id="log"></div></div>
+    <p class="foot legal" style="margin:0;padding:0"><a href="https://labtoso.de/Impressum" target="_blank" rel="noopener">Impressum</a> · <a href="#" onclick="show('privacy');return false">Datenschutz</a></p>
   </div>
+</section>
+
+<!-- Datenschutz -->
+<section class="screen" id="privacy" hidden>
+  <div class="top"><button class="iconbtn" data-back><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>Datenschutz</h2><span style="width:42px"></span></div>
+  <div class="body" id="privBody"></div>
 </section>
 
 <!-- Druckvorschau -->
@@ -278,7 +288,7 @@ const EN = {
  'Alle Bluetooth-Geräte anzeigen': 'Show all Bluetooth devices', 'Protokoll-Log': 'Protocol log', 'Text eingeben': 'Enter text',
  'Bild konnte nicht geladen werden': 'Could not load image', 'Deckel ist offen': 'Cover is open', 'Dieser Browser unterstützt kein Web Bluetooth': 'This browser does not support Web Bluetooth',
  'Drucker verbunden': 'Printer connected', 'Druckkopf zu heiß, kurz warten': 'Print head too hot, wait a moment', 'Etikett ist leer': 'Label is empty',
- 'Kein Papier im Drucker': 'No paper in printer', 'Zu lang (max. 1 m)': 'Too long (max. 1 m)', 'Zurück': 'Back', 'Rückgängig': 'Undo', 'Wiederholen': 'Redo'
+ 'Kein Papier im Drucker': 'No paper in printer', 'Zu lang (max. 1 m)': 'Too long (max. 1 m)', 'Zurück': 'Back', 'Impressum': 'Legal notice', 'Datenschutz': 'Privacy', 'Rückgängig': 'Undo', 'Wiederholen': 'Redo'
 };
 const EN_RX = [
  [/^Drucke (\d+) von (\d+) …$/, 'Printing $1 of $2 …'], [/^(\d+) Kopien gedruckt$/, '$1 copies printed'], [/^Akku fast leer \((\d+) %\)$/, 'Battery low ($1 %)'],
@@ -339,7 +349,7 @@ const ICON = {
 function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 3000); }
 function log(m) { const l = $('log'); l.textContent += new Date().toLocaleTimeString() + '  ' + m + '\n'; l.scrollTop = 1e9; }
 const hex = a => [...a].map(b => b.toString(16).padStart(2, '0')).join(' ');
-function show(id) { ['home', 'editor', 'crop', 'settings'].forEach(s => $(s).hidden = s !== id); if (id === 'editor') draw(); }
+function show(id) { ['home', 'editor', 'crop', 'settings', 'privacy'].forEach(s => $(s).hidden = s !== id); if (id === 'editor') draw(); }
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => show('home'));
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 
@@ -734,6 +744,17 @@ $('goCam').onclick = () => pickImage(im => { newDoc(L('Bild drucken', 'Print ima
 $('goNote').onclick = () => { newDoc(L('Notiz', 'Note')); show('editor'); addText(L('Text', 'Text')); };
 $('goBanner').onclick = () => { newDoc('Banner'); show('editor'); addText('BANNER', 200); sel.r = Math.PI / 2; afterChange(); };
 $('goSet').onclick = () => show('settings');
+$('goPrivacy').onclick = e => { e.preventDefault(); show('privacy'); };
+$('privBody').innerHTML = L(`<p>Verantwortlich: siehe <a href="https://labtoso.de/Impressum" target="_blank" rel="noopener" style="color:var(--ac)">Impressum</a>.</p>
+<h4>Keine Datenübertragung</h4><p>Inkless läuft vollständig in deinem Browser. Bilder, Texte und Etiketten werden nur auf deinem Gerät verarbeitet und direkt per Bluetooth an deinen Drucker gesendet. Es gibt kein Konto, keinen Server der App, keine Cookies, kein Tracking und keine Analyse.</p>
+<h4>Lokale Speicherung</h4><p>Einstellungen wie Sprache, Druckermodell und Druckdichte werden im lokalen Speicher deines Browsers (localStorage) abgelegt. Für die Offline-Nutzung werden die Dateien der App im Browser-Cache gespeichert. Beides kannst du jederzeit über die Browser-Einstellungen löschen.</p>
+<h4>Hosting</h4><p>Die Seite wird über GitHub Pages (GitHub Inc., USA) ausgeliefert. Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie die IP-Adresse in Server-Logs. Details: <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener" style="color:var(--ac)">Datenschutzerklärung von GitHub</a>.</p>
+<h4>Bluetooth</h4><p>Die Verbindung zum Drucker läuft über die Web-Bluetooth-Schnittstelle deines Browsers. Welche Geräte die Seite sehen darf, entscheidest du selbst im Auswahldialog des Browsers.</p>`,
+`<p>Controller: see <a href="https://labtoso.de/Impressum" target="_blank" rel="noopener" style="color:var(--ac)">legal notice (Impressum)</a>.</p>
+<h4>No data transfer</h4><p>Inkless runs entirely in your browser. Images, text and labels are processed only on your device and sent directly to your printer over Bluetooth. There is no account, no app server, no cookies, no tracking and no analytics.</p>
+<h4>Local storage</h4><p>Settings such as language, printer model and density are kept in your browser's local storage. For offline use the app files are stored in the browser cache. You can delete both at any time in your browser settings.</p>
+<h4>Hosting</h4><p>The site is served by GitHub Pages (GitHub Inc., USA). When you open it, GitHub processes technically necessary data such as your IP address in server logs. Details: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener" style="color:var(--ac)">GitHub privacy statement</a>.</p>
+<h4>Bluetooth</h4><p>The printer connection uses your browser's Web Bluetooth interface. You decide in the browser's own dialog which devices the site may access.</p>`);
 $('goTodo').onclick = () => { newDoc(L('To-do-Liste', 'To-do list')); show('editor'); TEMPLATES.todo(); };
 $('goFortune').onclick = () => { newDoc(L('Glückskeks', 'Fortune cookie')); show('editor'); TEMPLATES.fortune(); };
 $('goDate').onclick = () => { newDoc(L('Datum', 'Date')); show('editor'); TEMPLATES.date(); };
