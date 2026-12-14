@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>T02 Druck</title>
-<meta name="description" content="Bilder und Notizen im Browser auf dem Phomemo T02 drucken.">
+<title>Inkless</title>
+<meta name="description" content="Bilder und Notizen im Browser auf Phomemo-Thermodruckern drucken.">
 <meta name="theme-color" content="#111110">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -143,7 +143,7 @@ textarea{min-height:76px;resize:none}
 <section class="screen" id="home">
   <div class="hhead">
     <div class="dev"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M8 7V5h8v2M8 12h8"/></svg></div>
-    <div><b>T02</b><button class="status" id="status"><i></i><span id="stTxt">Verbinden Sie</span><span class="bat" id="stBat"></span><svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="m9 6 6 6-6 6"/></svg></button></div>
+    <div><b id="modelName">Drucker</b><button class="status" id="status"><i></i><span id="stTxt">Verbinden Sie</span><span class="bat" id="stBat"></span><svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="m9 6 6 6-6 6"/></svg></button></div>
   </div>
   <div class="warn" id="bleWarn" hidden>Dieser Browser kann kein Bluetooth. Bitte Chrome oder Edge verwenden (Android, Windows, Mac). Auf dem iPhone die App „Bluefy“.</div>
   <div class="cards">
@@ -159,7 +159,7 @@ textarea{min-height:76px;resize:none}
     <button class="tool" id="goTest"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 16h3"/></svg>Testdruck</button>
     <button class="tool" id="goSet"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Einstellungen</button>
   </div>
-  <p class="foot">Druckbreite 48 mm · 384 Punkte · 203 dpi</p>
+  <p class="foot" id="foot"></p>
 </section>
 
 <!-- Editor -->
@@ -192,7 +192,9 @@ textarea{min-height:76px;resize:none}
 <section class="screen" id="settings" hidden>
   <div class="top"><button class="iconbtn" data-back><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>Einstellungen</h2><span style="width:42px"></span></div>
   <div class="body">
-    <div><div class="lbl">Protokoll</div><select id="proto"><option value="app">Standard (wie Phomemo-App)</option><option value="escpos">Alternativ (ESC/POS mit Heizzeit)</option></select></div>
+    <div><div class="lbl">Sprache</div><select id="lang"><option value="auto">Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
+    <div><div class="lbl">Drucker-Modell</div><select id="model"></select><p class="lbl" id="modelInfo" style="margin:6px 0 0"></p></div>
+    <div><div class="lbl">Protokoll</div><select id="proto"><option value="auto">Automatisch (passend zum Modell)</option><option value="app">Phomemo-App (T02/M02)</option><option value="escpos">ESC/POS mit Heizzeit (M03/M200-Reihe)</option><option value="m110">M110/M120</option><option value="m04">M04 (300 dpi)</option></select></div>
     <div><div class="lbl">Übertragung</div><select id="pace"><option value="normal">Normal</option><option value="slow">Langsam (bei Streifen oder Abbrüchen)</option><option value="fast">Schnell</option></select></div>
     <button class="btn" id="allDev">Alle Bluetooth-Geräte anzeigen</button>
     <div><div class="lbl">Protokoll-Log</div><div id="log"></div></div>
@@ -222,12 +224,87 @@ textarea{min-height:76px;resize:none}
 
 <script>
 'use strict';
-const W = 384, BPL = 48, MM = 8;
+const APP_NAME = 'Inkless'; // Name zentral austauschbar
+/* Unterstützte Modelle: Breite in Byte pro Zeile, Auflösung, Protokoll, Namensmuster für die Erkennung */
+const MODELS = [
+  { id: 't02', name: 'T02', bpl: 48, dpi: 203, proto: 'app', pat: ['T02'] },
+  { id: 'm02pro', name: 'M02 Pro', bpl: 78, dpi: 300, proto: 'app', pat: ['M02 PRO', 'M02PRO'] },
+  { id: 'm02', name: 'M02 / M02S / M02X', bpl: 48, dpi: 203, proto: 'app', pat: ['M02'] },
+  { id: 'm03', name: 'M03', bpl: 54, dpi: 203, proto: 'escpos', pat: ['M03'] },
+  { id: 'm04', name: 'M04S / M04AS (53 mm)', bpl: 75, dpi: 300, proto: 'm04', pat: ['M04'] },
+  { id: 'm110', name: 'M110 / M120', bpl: 48, dpi: 203, proto: 'm110', pat: ['M110', 'M120'] },
+  { id: 'm200', name: 'M200', bpl: 76, dpi: 203, proto: 'escpos', pat: ['M200'] },
+  { id: 'm220', name: 'M220 / M221', bpl: 72, dpi: 203, proto: 'escpos', pat: ['M220', 'M221'] },
+  { id: 'm250', name: 'M250 / M260', bpl: 72, dpi: 203, proto: 'escpos', pat: ['M250', 'M260'] }
+];
+let MODEL = MODELS[0], W = 384, BPL = 48, MM = 8;
+function setModel(m) {
+  MODEL = m; BPL = m.bpl; W = BPL * 8; MM = m.dpi / 25.4;
+  $('modelName').textContent = m.name;
+  $('foot').textContent = `${APP_NAME} · ${m.name} · Druckbreite ${(W / MM).toFixed(0)} mm · ${W} Punkte · ${m.dpi} dpi`;
+  $('modelInfo').textContent = `Aktiv: ${m.name}, ${(W / MM).toFixed(0)} mm, ${m.dpi} dpi, Protokoll ${protoName(proto())}`;
+}
+function detectModel(name) { const n = (name || '').toUpperCase(); return MODELS.find(m => m.pat.some(p => n.includes(p))); }
+const proto = () => S.proto === 'auto' || !S.proto ? MODEL.proto : S.proto;
+const protoName = p => ({ app: 'Phomemo-App', escpos: 'ESC/POS', m110: 'M110', m04: 'M04' })[p];
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DEF = { density: 4, copies: 1, feed: 10, feedBefore: 0, proto: 'app', pace: 'normal' };
+const DEF = { density: 4, copies: 1, feed: 10, feedBefore: 0, model: 'auto', proto: 'auto', pace: 'normal' };
 const S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('t02') || '{}'));
 const save = () => localStorage.setItem('t02', JSON.stringify(S));
+if (!S.v2) { S.proto = 'auto'; S.v2 = 1; }
+/* ---------- Sprache: Deutsch oder Englisch, automatisch nach Browsersprache ---------- */
+const LANG = (S.lang && S.lang !== 'auto') ? S.lang : ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en');
+document.documentElement.lang = LANG;
+const L = (de, en) => LANG === 'en' ? en : de;
+const EN = {
+ 'Verbinden Sie': 'Connect', 'Suche …': 'Searching …', 'Verbinde …': 'Connecting …', 'Verbunden': 'Connected', 'Drucker': 'Printer',
+ 'Bild drucken': 'Print image', 'Notiz bearbeiten': 'Edit note', 'Notiz': 'Note', 'Kamera': 'Camera', 'Banner': 'Banner', 'To-do-Liste': 'To-do list',
+ 'Glückskeks': 'Fortune cookie', 'Datum': 'Date', 'Testdruck': 'Test print', 'Einstellungen': 'Settings',
+ 'Dieser Browser kann kein Bluetooth. Bitte Chrome oder Edge verwenden (Android, Windows, Mac). Auf dem iPhone die App „Bluefy“.': 'This browser has no Bluetooth support. Please use Chrome or Edge (Android, Windows, Mac). On iPhone use the “Bluefy” app.',
+ 'Bild ändern': 'Replace', 'Schneiden': 'Crop', 'Drehen': 'Rotate', 'Filter': 'Filter', 'Einstellung': 'Adjust', 'Kopie': 'Duplicate', 'Nach vorn': 'To front',
+ 'Text': 'Text', 'Schrift': 'Font', 'Stil': 'Style', 'Bild': 'Image', 'Sticker': 'Sticker', 'Formen': 'Shapes', 'Vorlagen': 'Templates', 'Etikett': 'Label',
+ 'Element antippen zum Bearbeiten': 'Tap an element to edit it', 'Text, Bild oder Sticker hinzufügen': 'Add text, an image or a sticker',
+ 'Porträt': 'Portrait', 'Tier': 'Pet', 'Raster': 'Halftone', 'S/W': 'B/W', 'orig.': 'orig.', 'Freistil': 'Free',
+ 'Weiß auf Schwarz (invertieren)': 'White on black (invert)', 'Weiß auf Schwarz': 'White on black', 'Rahmen': 'Frame', 'Größe': 'Size',
+ 'Linie': 'Line', 'Gestrichelt': 'Dashed', 'Gefüllt': 'Filled', 'Runde Ecken': 'Rounded corners', '▭ Rechteck': '▭ Rectangle', '◯ Kreis': '◯ Circle', '― Linie': '― Line',
+ 'Datum': 'Date', 'Namensschild': 'Name tag', 'Umzugskarton': 'Moving box', 'Preisschild': 'Price tag', 'Automatisch': 'Automatic', 'Feste Länge': 'Fixed length', 'Länge': 'Length',
+ 'Druckvorschau': 'Print preview', 'Druckdichte': 'Density', 'Hell': 'Light', 'Normal': 'Normal', 'Dunkel': 'Dark', 'Sehr dunkel': 'Very dark',
+ 'Vorschub vorher': 'Feed before', 'Vorschub nachher': 'Feed after', 'Ganzes Etikett invertieren (weiß auf schwarz)': 'Invert whole label (white on black)',
+ 'Kopien': 'Copies', 'Drucken': 'Print', 'Drucke …': 'Printing …', 'Gedruckt': 'Printed', 'Sprache': 'Language',
+ 'Drucker-Modell': 'Printer model', 'Automatisch erkennen': 'Detect automatically', 'Protokoll': 'Protocol', 'Automatisch (passend zum Modell)': 'Automatic (matches model)',
+ 'Phomemo-App (T02/M02)': 'Phomemo app (T02/M02)', 'ESC/POS mit Heizzeit (M03/M200-Reihe)': 'ESC/POS with heat time (M03/M200 series)',
+ 'Übertragung': 'Transfer', 'Langsam (bei Streifen oder Abbrüchen)': 'Slow (if stripes or dropouts)', 'Schnell': 'Fast',
+ 'Alle Bluetooth-Geräte anzeigen': 'Show all Bluetooth devices', 'Protokoll-Log': 'Protocol log', 'Text eingeben': 'Enter text',
+ 'Bild konnte nicht geladen werden': 'Could not load image', 'Deckel ist offen': 'Cover is open', 'Dieser Browser unterstützt kein Web Bluetooth': 'This browser does not support Web Bluetooth',
+ 'Drucker verbunden': 'Printer connected', 'Druckkopf zu heiß, kurz warten': 'Print head too hot, wait a moment', 'Etikett ist leer': 'Label is empty',
+ 'Kein Papier im Drucker': 'No paper in printer', 'Zu lang (max. 1 m)': 'Too long (max. 1 m)', 'Zurück': 'Back', 'Rückgängig': 'Undo', 'Wiederholen': 'Redo'
+};
+const EN_RX = [
+ [/^Drucke (\d+) von (\d+) …$/, 'Printing $1 of $2 …'], [/^(\d+) Kopien gedruckt$/, '$1 copies printed'], [/^Akku fast leer \((\d+) %\)$/, 'Battery low ($1 %)'],
+ [/^Erkannt: (.*)$/, 'Detected: $1'], [/^Druck abgebrochen: (.*)$/, 'Print aborted: $1'], [/^Verbindung fehlgeschlagen: (.*)$/, 'Connection failed: $1'],
+ [/^(.*) · Druckbreite (\d+) mm · (\d+) Punkte · (\d+) dpi$/, '$1 · print width $2 mm · $3 dots · $4 dpi'], [/^(\d+) × (\d+) mm Papier$/, '$1 × $2 mm paper'],
+ [/^Aktiv: (.*), (\d+) mm, (\d+) dpi, Protokoll (.*)$/, 'Active: $1, $2 mm, $3 dpi, protocol $4'], [/^(.*) Testdruck$/, '$1 test print']
+];
+function tr(t) {
+  if (LANG !== 'en' || !t) return t;
+  const k = t.trim(); if (!k) return t;
+  if (EN[k]) return t.replace(k, EN[k]);
+  for (const [rx, rep] of EN_RX) if (rx.test(k)) return t.replace(k, k.replace(rx, rep));
+  return t;
+}
+function trNode(root) {
+  if (LANG !== 'en') return;
+  if (root.nodeType === 3) { const v = tr(root.data); if (v !== root.data) root.data = v; return; }
+  if (root.nodeType !== 1 || root.tagName === 'SCRIPT' || root.tagName === 'TEXTAREA') return;
+  for (const a of ['placeholder', 'aria-label', 'title']) if (root.hasAttribute(a)) root.setAttribute(a, tr(root.getAttribute(a)));
+  for (const c of root.childNodes) trNode(c);
+}
+if (LANG === 'en') {
+  trNode(document.body);
+  new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') trNode(m.target); else m.addedNodes.forEach(trNode); } })
+    .observe(document.body, { subtree: true, childList: true, characterData: true });
+}
 const ICON = {
   del: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
@@ -611,24 +688,25 @@ function renderPanel() {
 $('collapse').onclick = () => { sheetOpen = !sheetOpen; $('sheet').classList.toggle('closed', !sheetOpen); draw(); };
 
 /* ---------- Vorlagen ---------- */
+const FORTUNES_EN = ['Today is a good day to start something new.', 'A smile is the shortest way to win.', 'Small steps are still steps.', 'Fortune favours the brave.', 'Coffee first. Then the world.', 'You are better than you think.', 'A nice surprise is waiting for you.', 'Good things take time.', 'Do something today your future self will thank you for.', 'Good ideas come while walking.', 'Someone is thinking of you right now.', 'Plan less, do more.'];
 const FORTUNES = ['Heute ist ein guter Tag für etwas Neues.', 'Wer lächelt, statt zu toben, ist immer der Stärkere.', 'Ein kleiner Schritt ist auch ein Schritt.', 'Das Glück liebt die Mutigen.', 'Kaffee zuerst. Dann die Welt.', 'Du bist besser, als du denkst.', 'Morgen wartet eine nette Überraschung.', 'Geduld bringt Rosen.', 'Mach heute etwas, worauf du morgen stolz bist.', 'Gute Ideen kommen beim Spazierengehen.', 'Jemand denkt gerade an dich.', 'Weniger planen, mehr machen.'];
 function txt(t, size, opts) { addText(t, size); Object.assign(sel, opts || {}); measureText(sel); sel.y = sel.h / 2 + 8 + contentBottom(sel); tool = null; return sel; }
 const done = () => { sel = null; tool = null; afterChange(); };
 const TEMPLATES = {
   todo() { txt('To-do', 44, { inv: true }); txt('☐  \n☐  \n☐  \n☐  \n☐  ', 34, { bold: false, align: 'left' }); sel.x = sel.w / 2 + 12; done(); },
   date() {
-    const d = new Date(), wd = d.toLocaleDateString('de-DE', { weekday: 'long' });
-    txt(wd, 40); txt(d.toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' }), 30, { bold: false });
-    txt(d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr', 26, { bold: false }); done();
+    const d = new Date(), wd = d.toLocaleDateString(L('de-DE', 'en-US'), { weekday: 'long' });
+    txt(wd, 40); txt(d.toLocaleDateString(L('de-DE', 'en-US'), { day: '2-digit', month: 'long', year: 'numeric' }), 30, { bold: false });
+    txt(d.toLocaleTimeString(L('de-DE', 'en-US'), { hour: '2-digit', minute: '2-digit' }) + L(' Uhr', ''), 26, { bold: false }); done();
   },
   fortune() {
-    txt('Glückskeks', 34, { inv: true });
-    const f = FORTUNES[Math.floor(Math.random() * FORTUNES.length)]; txt(wrapWords(f, 26), 26, { bold: false, frame: true });
-    txt('Glückszahlen: ' + Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 49)).join(' · '), 18, { bold: false }); done();
+    txt(L('Glückskeks', 'Fortune cookie'), 34, { inv: true });
+    const FL = L(FORTUNES, FORTUNES_EN), f = FL[Math.floor(Math.random() * FL.length)]; txt(wrapWords(f, 26), 26, { bold: false, frame: true });
+    txt(L('Glückszahlen: ', 'Lucky numbers: ') + Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 49)).join(' · '), 18, { bold: false }); done();
   },
-  name() { txt('HALLO, ICH BIN', 26, { inv: true }); txt('Name', 64, { frame: true }); done(); },
-  box() { txt('KARTON', 30, { inv: true }); txt('Küche', 72); txt('Vorsicht zerbrechlich', 22, { bold: false, frame: true }); done(); },
-  price() { txt('Artikel', 30, { bold: false }); txt('9,99 €', 90, { inv: true }); done(); }
+  name() { txt(L('HALLO, ICH BIN', 'HELLO, MY NAME IS'), 26, { inv: true }); txt('Name', 64, { frame: true }); done(); },
+  box() { txt(L('KARTON', 'BOX'), 30, { inv: true }); txt(L('Küche', 'Kitchen'), 72); txt(L('Vorsicht zerbrechlich', 'Fragile, handle with care'), 22, { bold: false, frame: true }); done(); },
+  price() { txt(L('Artikel', 'Item'), 30, { bold: false }); txt(L('9,99 €', '$9.99'), 90, { inv: true }); done(); }
 };
 function wrapWords(t, size) { mctx.font = `400 ${size}px ${FONTS[0].v}`; const out = []; let line = ''; for (const w of t.split(' ')) { const tst = line ? line + ' ' + w : w; if (mctx.measureText(tst).width > W - 60 && line) { out.push(line); line = w; } else line = tst; } out.push(line); return out.join('\n'); }
 
@@ -651,18 +729,18 @@ function pickImage(cb, cam) { pickCb = cb; $(cam ? 'fileCamera' : 'fileGallery')
   im.onerror = () => toast('Bild konnte nicht geladen werden', true); im.src = url;
 }));
 function newDoc(title) { els = []; sel = null; tool = null; labelFixed = 0; undoSt = []; redoSt = []; updUndo(); $('edTitle').textContent = title; }
-$('goImage').onclick = () => pickImage(im => { newDoc('Bild drucken'); show('editor'); addImage(im); });
-$('goCam').onclick = () => pickImage(im => { newDoc('Bild drucken'); show('editor'); addImage(im); }, true);
-$('goNote').onclick = () => { newDoc('Notiz'); show('editor'); addText('Text'); };
+$('goImage').onclick = () => pickImage(im => { newDoc(L('Bild drucken', 'Print image')); show('editor'); addImage(im); });
+$('goCam').onclick = () => pickImage(im => { newDoc(L('Bild drucken', 'Print image')); show('editor'); addImage(im); }, true);
+$('goNote').onclick = () => { newDoc(L('Notiz', 'Note')); show('editor'); addText(L('Text', 'Text')); };
 $('goBanner').onclick = () => { newDoc('Banner'); show('editor'); addText('BANNER', 200); sel.r = Math.PI / 2; afterChange(); };
 $('goSet').onclick = () => show('settings');
-$('goTodo').onclick = () => { newDoc('To-do-Liste'); show('editor'); TEMPLATES.todo(); };
-$('goFortune').onclick = () => { newDoc('Glückskeks'); show('editor'); TEMPLATES.fortune(); };
-$('goDate').onclick = () => { newDoc('Datum'); show('editor'); TEMPLATES.date(); };
+$('goTodo').onclick = () => { newDoc(L('To-do-Liste', 'To-do list')); show('editor'); TEMPLATES.todo(); };
+$('goFortune').onclick = () => { newDoc(L('Glückskeks', 'Fortune cookie')); show('editor'); TEMPLATES.fortune(); };
+$('goDate').onclick = () => { newDoc(L('Datum', 'Date')); show('editor'); TEMPLATES.date(); };
 $('edBack').onclick = () => show('home');
 document.addEventListener('paste', e => {
   const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (!it) return;
-  const im = new Image(); im.onload = () => { if ($('editor').hidden) { newDoc('Bild drucken'); show('editor'); } addImage(im); }; im.src = URL.createObjectURL(it.getAsFile());
+  const im = new Image(); im.onload = () => { if ($('editor').hidden) { newDoc(L('Bild drucken', 'Print image')); show('editor'); } addImage(im); }; im.src = URL.createObjectURL(it.getAsFile());
 });
 
 /* ---------- Schneiden ---------- */
@@ -756,7 +834,7 @@ async function connect(all) {
   try {
     setStatus(false, 'Suche …');
     dev = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] } : {
-      filters: [{ namePrefix: 'T02' }, { namePrefix: 'Mr.in' }, { namePrefix: 'Phomemo' }, { namePrefix: 'T0' }, { services: [SVC] }], optionalServices: [SVC]
+      filters: [...['T0', 'M0', 'M1', 'M2', 'Mr.in', 'Phomemo', 'Q', 'D'].map(namePrefix => ({ namePrefix })), { services: [SVC] }], optionalServices: [SVC]
     });
     dev.addEventListener('gattserverdisconnected', () => { chr = null; battery = null; clearInterval(battTimer); setStatus(false, 'Verbinden Sie'); log('Verbindung getrennt'); });
     await gattConnect(); return true;
@@ -771,7 +849,8 @@ async function gattConnect() {
       try { chr = await svc.getCharacteristic(WR); } catch { chr = (await svc.getCharacteristics()).find(c => c.properties.writeWithoutResponse || c.properties.write); }
       if (!chr) throw new Error('Schreib-Kanal nicht gefunden');
       try { const n = await svc.getCharacteristic(NT); await n.startNotifications(); n.addEventListener('characteristicvaluechanged', ev => onNotify(new Uint8Array(ev.target.value.buffer))); } catch (e) { log('Keine Statusmeldungen: ' + e.message); }
-      log(`Verbunden mit ${dev.name || 'Drucker'}`); setStatus(true, 'Verbunden'); toast('Drucker verbunden');
+      log(`Verbunden mit ${dev.name || 'Drucker'}`);
+      if (S.model === 'auto') { const m = detectModel(dev.name); if (m) { if (m !== MODEL) { setModel(m); toast('Erkannt: ' + m.name); if (!$('editor').hidden) draw(); } } else log('Modell nicht erkannt, nutze ' + MODEL.name + ' (in den Einstellungen änderbar)'); } setStatus(true, 'Verbunden'); toast('Drucker verbunden');
       queryBattery(); clearInterval(battTimer); battTimer = setInterval(() => { if (!busy) queryBattery(); }, 60000);
       return;
     } catch (e) { last = e; log('Versuch ' + (i + 1) + ': ' + e.message); await sleep(500 * (i + 1)); }
@@ -789,7 +868,7 @@ function onNotify(d) {
     else if (t === 0x03 && v === 0xa9) toast('Druckkopf zu heiß, kurz warten', true);
   }
 }
-$('status').onclick = async () => { if (busy) return; if (dev?.gatt.connected) { if (confirm('Verbindung trennen?')) dev.gatt.disconnect(); return; } if (dev) { try { await gattConnect(); return; } catch { } } connect(false); };
+$('status').onclick = async () => { if (busy) return; if (dev?.gatt.connected) { if (confirm(L('Verbindung trennen?', 'Disconnect?'))) dev.gatt.disconnect(); return; } if (dev) { try { await gattConnect(); return; } catch { } } connect(false); };
 $('allDev').onclick = () => connect(true);
 
 const PACE = { normal: [128, 20], slow: [100, 40], fast: [180, 12] };
@@ -807,18 +886,23 @@ function packRows(bits, y0, n) {
   return out;
 }
 function buildJob(r) {
-  const ch = [], push = a => ch.push(a instanceof Uint8Array ? a : new Uint8Array(a));
-  const feed = () => { let f = S.feed * MM; while (f > 0) { const s = Math.min(255, f); push([0x1b, 0x4a, s]); f -= s; } };
-  const pre = () => { let f = S.feedBefore * MM; while (f > 0) { const s = Math.min(255, f); push([0x1b, 0x4a, s]); f -= s; } };
-  if (S.proto === 'escpos') {
-    const heat = [40, 60, 80, 100, 120, 140, 160, 200][Math.min(7, Math.max(0, S.density - 1))];
-    push([0x1b, 0x40]); push([0x1b, 0x37, 7, heat, 2]); push([0x1d, 0x7c, S.density]); pre();
-    push([0x1d, 0x76, 0x30, 0x00, BPL, 0x00, r.h & 0xff, (r.h >> 8) & 0xff]); push(packRows(r.bits, 0, r.h)); feed();
+  const ch = [], push = a => ch.push(a instanceof Uint8Array ? a : new Uint8Array(a)), P = proto(), d = S.density;
+  const feedJ = mm => { let f = Math.round(mm * MM); while (f > 0) { const s = Math.min(255, f); push([0x1b, 0x4a, s]); f -= s; } };
+  const raster = (y, n) => { push([0x1d, 0x76, 0x30, 0x00, BPL & 0xff, BPL >> 8, n & 0xff, n >> 8]); push(packRows(r.bits, y, n)); };
+  const heat = [40, 60, 80, 100, 120, 140, 160, 200][Math.min(7, Math.max(0, d - 1))];
+  if (P === 'escpos') {
+    push([0x1b, 0x40]); push([0x1b, 0x37, 7, heat, 2]); push([0x1d, 0x7c, d]); feedJ(S.feedBefore); raster(0, r.h); feedJ(S.feed);
+  } else if (P === 'm110') {
+    feedJ(S.feedBefore); push([0x1b, 0x4e, 0x0d, 5]); push([0x1b, 0x4e, 0x04, Math.round(5 + d * 1.25)]); push([0x1f, 0x11, 0x0a]);
+    raster(0, r.h); push([0x1f, 0xf0, 0x05, 0x00, 0x1f, 0xf0, 0x03, 0x00]);
+  } else if (P === 'm04') {
+    push([0x1f, 0x11, 0x02, Math.round(d / 8 * 15)]); push([0x1f, 0x11, 0x37, Math.round(100 + (d - 1) * 50 / 3)]); push([0x1f, 0x11, 0x0b]); push([0x1f, 0x11, 0x35, 0x00]);
+    feedJ(S.feedBefore); raster(0, r.h); feedJ(S.feed); push([0x1b, 0x64, 0x02]);
   } else {
-    // Ablauf wie von der Phomemo-App mitgeschnitten (M02/T02-Familie)
-    push([0x1b, 0x40]); push([0x1b, 0x61, 0x01]); push([0x1f, 0x11, 0x02, S.density]); pre();
-    for (let y = 0; y < r.h; y += 255) { const n = Math.min(255, r.h - y); push([0x1d, 0x76, 0x30, 0x00, BPL, 0x00, n, 0x00]); push(packRows(r.bits, y, n)); }
-    feed();
+    // Ablauf wie von der Phomemo-App mitgeschnitten (T02/M02-Familie)
+    push([0x1b, 0x40]); push([0x1b, 0x61, 0x01]); push([0x1f, 0x11, 0x02, d]); feedJ(S.feedBefore);
+    for (let y = 0; y < r.h; y += 255) raster(y, Math.min(255, r.h - y));
+    feedJ(S.feed);
     push([0x1b, 0x64, 0x02, 0x1b, 0x64, 0x02, 0x1f, 0x11, 0x08, 0x1f, 0x11, 0x0e, 0x1f, 0x11, 0x07, 0x1f, 0x11, 0x09]);
   }
   const all = new Uint8Array(ch.reduce((s, c) => s + c.length, 0)); let o = 0; for (const c of ch) { all.set(c, o); o += c.length; } return all;
@@ -829,7 +913,7 @@ async function printBits(r, copies) {
   if (!chr || !dev?.gatt.connected) { if (dev) { try { await gattConnect(); } catch { if (!(await connect(false))) return; } } else if (!(await connect(false))) return; }
   busy = true; const btn = $('printBtn'), bar = $('prog'); btn.disabled = true; bar.style.width = '0';
   try {
-    const job = buildJob(r); log(`Druck: ${r.h} Zeilen, ${job.length} Byte, ${copies}×, ${S.proto}, Dichte ${S.density}`);
+    const job = buildJob(r); log(`Druck: ${MODEL.name}, ${r.h} Zeilen, ${job.length} Byte, ${copies}×, ${protoName(proto())}, Dichte ${S.density}`);
     for (let c = 0; c < copies; c++) {
       $('printTxt').textContent = copies > 1 ? `Drucke ${c + 1} von ${copies} …` : 'Drucke …';
       await send(job, p => bar.style.width = ((c + p) / copies * 100).toFixed(1) + '%');
@@ -856,7 +940,7 @@ function drawPreview() {
   x.drawImage(sm, 0, fb * n, W * n, r.h * n);
   if (fb || fa) { x.strokeStyle = 'rgba(239,107,115,.7)'; x.setLineDash([8, 6]); x.lineWidth = 2; x.beginPath(); if (fb) { x.moveTo(0, fb * n); x.lineTo(W * n, fb * n); } if (fa) { x.moveTo(0, (fb + r.h) * n); x.lineTo(W * n, (fb + r.h) * n); } x.stroke(); }
   cv.style.width = Math.min(innerWidth - 60, 340) + 'px';
-  $('pvInfo').textContent = `48 × ${(H / MM).toFixed(0)} mm Papier`;
+  $('pvInfo').textContent = `${(W / MM).toFixed(0)} × ${(H / MM).toFixed(0)} mm Papier`;
 }
 function openPreview(r) { pvBits = r; drawPreview(); $('pvModal').hidden = false; }
 $('edPrint').onclick = () => { $('pvInvRow').hidden = false; if (!els.length) return toast('Etikett ist leer'); sel = null; tool = null; afterChange(); openPreview(renderBits()); };
@@ -872,13 +956,18 @@ $('cPlus').onclick = () => { S.copies = Math.min(20, S.copies + 1); save(); updC
 $('goTest').onclick = () => {
   const h = 200, c = canvas(W, h), x = c.getContext('2d', { willReadFrequently: true });
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, h); x.strokeStyle = '#000'; x.lineWidth = 3; x.strokeRect(2, 2, W - 4, h - 4);
-  for (let i = 0; i < 8; i++) { const v = Math.round(i * 255 / 7); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(12 + i * 45, 80, 45, 50); }
-  x.fillStyle = '#000'; x.font = '700 34px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('T02 Testdruck', W / 2, 52);
+  const bw = (W - 24) / 8; for (let i = 0; i < 8; i++) { const v = Math.round(i * 255 / 7); x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(12 + i * bw, 80, bw, 50); }
+  x.fillStyle = '#000'; x.font = '700 34px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(MODEL.name + ' Testdruck', W / 2, 52);
   x.font = '18px system-ui,sans-serif'; x.fillText('Dichte ' + S.density, W / 2, 165);
   $('pvInvRow').hidden = true; openPreview({ bits: dither(grayOf(x, W, h), W, h, 'fs'), h });
 };
 
 /* ---------- Einstellungen ---------- */
+$('lang').value = S.lang || 'auto'; $('lang').onchange = e => { S.lang = e.target.value; save(); location.reload(); };
+const ms = $('model'); ms.innerHTML = '<option value="auto">Automatisch erkennen</option>' + MODELS.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+ms.value = S.model; ms.onchange = () => { S.model = ms.value; save(); if (ms.value !== 'auto') setModel(MODELS.find(m => m.id === ms.value)); else setModel(detectModel(dev?.name) || MODELS[0]); };
+setModel(S.model !== 'auto' && MODELS.find(m => m.id === S.model) || MODELS[0]);
+$('proto').addEventListener('change', () => setModel(MODEL));
 ['proto', 'pace'].forEach(k2 => { const el = $(k2); el.value = S[k2]; el.onchange = () => { S[k2] = el.value; save(); }; });
 [['feed', 'feed'], ['feedB', 'feedBefore']].forEach(([id, key]) => {
   const r = $(id), o = $(id + 'O'), upd = () => o.textContent = S[key] + ' mm';

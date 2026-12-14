@@ -1,7 +1,7 @@
 {
-  "name": "T02 Druck",
-  "short_name": "T02 Druck",
-  "description": "Bilder und Text auf dem Phomemo T02 drucken",
+  "name": "Inkless",
+  "short_name": "Inkless",
+  "description": "Bilder und Notizen auf Phomemo-Thermodruckern drucken",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

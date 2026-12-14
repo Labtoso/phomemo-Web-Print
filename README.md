@@ -1,6 +1,6 @@
-# T02 Druck
+# Inkless
 
-Web-App zum Drucken von Bildern und Text auf dem **Phomemo T02** Mini-Thermodrucker, direkt im Browser über Bluetooth. Keine Installation nötig.
+Web-App zum Drucken von Bildern und Text auf **Phomemo**-Thermodruckern, direkt im Browser über Bluetooth. Keine Installation nötig.
 
 **Öffnen:** https://labtoso.github.io/phomemo-Web-Print/
 
@@ -19,11 +19,14 @@ Web-App zum Drucken von Bildern und Text auf dem **Phomemo T02** Mini-Thermodruc
 
 ## Neu in Version 2
 
+- Unterstützte Modelle mit automatischer Erkennung: T02, M02/M02S/M02X, M02 Pro, M03, M04S/M04AS, M110/M120, M200, M220/M221, M250/M260 (in den Einstellungen änderbar). D30/D35, P12 und die Versandetiketten-Drucker werden noch nicht unterstützt.
+
 - Weiß auf Schwarz: für Bilder, Texte und auf Wunsch das ganze Etikett
 - Bilder und Formen frei dehnen und stauchen (Seitengriffe)
 - Formen (Rechteck, Kreis, Linie), Kopieren, Nach vorn, Rückgängig und Wiederholen
 - Vorlagen: To-do-Liste, Datum, Glückskeks, Namensschild, Umzugskarton, Preisschild
 - Druckvorschau zeigt die gewählte Dichte, Vorschub vor und nach dem Druck einstellbar
+- Deutsch und Englisch, automatisch nach Browsersprache (in den Einstellungen umschaltbar)
 - Text mit Rahmen, Banner-Modus, Testdruck
 
 ## Voraussetzungen
