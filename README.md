@@ -17,6 +17,13 @@ Web-App zum Drucken von Bildern und Text auf dem **Phomemo T02** Mini-Thermodruc
 - Akkuanzeige sowie Meldungen bei fehlendem Papier, offenem Deckel oder überhitztem Druckkopf
 - Als App installierbar (PWA), Einstellungen werden gespeichert
 
+## Neu in Version 2
+
+- Weiß auf Schwarz: für Bilder, Texte und auf Wunsch das ganze Etikett
+- Formen (Rechteck, Kreis, Linie), Kopieren, Nach vorn, Rückgängig und Wiederholen
+- Vorlagen: To-do-Liste, Datum, Glückskeks, Namensschild, Umzugskarton, Preisschild
+- Text mit Rahmen, Banner-Modus, Testdruck
+
 ## Voraussetzungen
 
 Web Bluetooth: Chrome oder Edge auf Android, Windows, macOS, ChromeOS oder Linux.
